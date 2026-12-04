@@ -25,6 +25,7 @@ game/               THE GAME (this folder is what gets deployed/served)
   src/shroud.js     fog of war (DataTexture patched into every material via onBeforeCompile)
   src/fx.js         pooled sprite effects: explosions, smoke, muzzle flash, tracers, shells, markers
   src/sound.js      synthesized WebAudio sound effects (no audio files)
+  src/version.js    VERSION + BUILT, shown on the loading screen and in the panel (auto-bumped by npm run rsync)
   vendor/           three.js 0.187.0 module + addons (GLTFLoader, DRACOLoader + decoder, SkeletonUtils)
   assets/models/    CC0 Quaternius models (.glb/.gltf), see README credits
 deploy/             LOCAL ONLY, gitignored: deploy.sh, release.sh, cpFiles.sh, DEPLOY.md
@@ -46,6 +47,17 @@ package.json        npm scripts: serve (local test), rsync (deploy dev), release
 ## Deploy (owner's server)
 
 `npm run rsync` -> dev server, `npm run release` -> production. Static files: no node restart.
+
+## Version
+
+- `game/src/version.js` holds `VERSION` (e.g. `1.0.4`) and `BUILT` (UTC time of the deploy).
+- Every `npm run rsync` bumps the last number (1.0.4 -> 1.0.5), stamps `BUILT`, and copies the version to
+  `package.json`; `npm run release` ships the same version to production. Bump the middle/first number by hand
+  in version.js for bigger releases.
+- Shown at the bottom right of the loading screen and in the side panel (`OPERATION VALLEY · v1.0.5`, hover
+  for the build time), logged in the browser console, and available as `window.ironfront.version`.
+  After a reload, the number tells which deploy the browser is running.
+- Commit version.js + package.json after a deploy so GitHub Pages shows the same number.
 Details only in `deploy/DEPLOY.md` (local, gitignored). The GitHub Pages copy updates on `git push`.
 
 ## The world

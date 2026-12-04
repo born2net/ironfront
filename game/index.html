@@ -25,6 +25,8 @@
     .brand { text-align: center; padding: 6px 0 8px; border-bottom: 1px solid #3c423d; }
     .brand h1 { margin: 0; font-size: 22px; letter-spacing: 6px; color: #e8d9a0; text-shadow: 0 2px 0 #000, 0 0 12px rgba(232,200,100,0.25); font-weight: 800; }
     .brand small { display: block; font-size: 10px; letter-spacing: 3px; color: #7f8f7a; margin-top: 2px; }
+    .ver { font: 11px Consolas, monospace; color: #6f7f6a; letter-spacing: 1px; }
+    #loading .ver { position: absolute; bottom: 14px; right: 18px; }
     .frame { background: #0e100f; border: 2px solid #050605; outline: 1px solid #586058; padding: 4px; }
     .label { font-size: 10px; letter-spacing: 3px; color: #8fa889; margin-bottom: 4px; }
     #radar { width: 200px; height: 200px; display: block; image-rendering: pixelated; cursor: crosshair; }
@@ -93,7 +95,7 @@
 <div id="app">
     <div id="view"><div id="note"></div></div>
     <div id="side">
-        <div class="brand"><h1>IRONFRONT</h1><small>OPERATION VALLEY</small></div>
+        <div class="brand"><h1>IRONFRONT</h1><small>OPERATION VALLEY · <span class="ver"></span></small></div>
         <div class="frame" id="credits">$ 0</div>
         <div id="intel"></div>
         <div><div class="label">RADAR</div><div class="frame"><canvas id="radar" width="200" height="200"></canvas></div></div>
@@ -109,7 +111,7 @@
     </div>
 </div>
 <div id="selbox"></div>
-<div id="loading"><h1>IRONFRONT</h1><div id="loadtrack"><div id="loadbar"></div></div><div id="loadtext">LOADING THE BATTLEFIELD</div>
+<div id="loading"><h1>IRONFRONT</h1><div id="loadtrack"><div id="loadbar"></div></div><div id="loadtext">LOADING THE BATTLEFIELD</div><div class="ver"></div>
     <div id="brief">
         <h2>OPERATION VALLEY</h2>
         <p>An enemy army has dug in at the <b>north-east</b> end of the valley, behind gun turrets.

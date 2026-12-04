@@ -59,6 +59,8 @@ Any static web server from the `game/` folder (ES modules do not load from `file
 - `src/sound.js` - synthesized sound effects (WebAudio, no audio files)
 - `window.ironfront` - test hook `{world, cam, THREE}` for the browser console
 
+The version number shows at the bottom right of the loading screen and in the side panel.
+
 ## How it is built
 
 Plain JavaScript modules and three.js, no build step, no server code. Terrain, river, water, fog of war,

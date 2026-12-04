@@ -12,6 +12,9 @@ import {sfx, unlockAudio} from './sound.js';
 import {Unit, Prop, hostile} from './units.js';
 import {Shroud} from './shroud.js';
 import {Game, BUILD, clock} from './game.js';
+import {VERSION, BUILT} from './version.js';
+for (const el of document.querySelectorAll('.ver')) { el.textContent = `v${VERSION}`; el.title = `built ${BUILT}`; }
+console.log(`IRONFRONT v${VERSION} (built ${BUILT})`);
 
 const $ = (id) => document.getElementById(id);
 const view3d = $('view');
@@ -875,7 +878,7 @@ async function start() {
     buildPanel(game);
     showSelection();
     world.note = flashNote;
-    window.ironfront = {world, cam, THREE, game, shroud};   // for testing from the browser console
+    window.ironfront = {world, cam, THREE, game, shroud, version: VERSION};   // for testing from the browser console
     $('loadtext').textContent = 'READY';
     $('loadtrack').style.display = 'none';
     $('brief').style.display = 'block';
