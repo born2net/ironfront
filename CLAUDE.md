@@ -58,6 +58,9 @@ package.json        npm scripts: serve (local test), rsync (deploy dev), release
   for the build time), logged in the browser console, and available as `window.ironfront.version`.
   After a reload, the number tells which deploy the browser is running.
 - Commit version.js + package.json after a deploy so GitHub Pages shows the same number.
+- Cache busting: the deploy adds `?v=<version>` to the `src/main.js` script tag and to every relative import in
+  `src/` - in the uploaded copy only, the repo keeps plain paths. So write imports as `from './name.js'`
+  (single quotes, relative, no query) for the stamping to catch them. The GitHub Pages copy is not stamped.
 Details only in `deploy/DEPLOY.md` (local, gitignored). The GitHub Pages copy updates on `git push`.
 
 ## The world
