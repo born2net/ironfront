@@ -1,0 +1,6 @@
+# local only: server deploy scripts and details
+deploy/
+_work/
+node_modules/
+.idea/
+*.log

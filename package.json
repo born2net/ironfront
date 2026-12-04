@@ -1,0 +1,12 @@
+{
+  "name": "ironfront",
+  "version": "1.0.0",
+  "description": "IRONFRONT - a real-time strategy game in the browser (three.js, no build step)",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "serve": "cd game && python -m http.server 8765 --bind 127.0.0.1",
+    "rsync": "bash deploy/deploy.sh",
+    "release": "bash deploy/release.sh"
+  }
+}

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IRONFRONT · real-time strategy in the browser</title>
+<style>
+    html, body { margin: 0; height: 100%; background: #0b0d0c; overflow: hidden; user-select: none; font-family: "Segoe UI", Tahoma, sans-serif; }
+    #app { display: flex; height: 100%; }
+    #view { position: relative; flex: 1; overflow: hidden; }
+    #view canvas { display: block; }
+    /* vignette, as old monitors and the classic games had */
+    #view::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.35) 100%); }
+    #selbox { position: fixed; display: none; border: 1px solid #fff; background: rgba(120,255,120,0.08); box-shadow: 0 0 0 1px rgba(0,0,0,0.5); pointer-events: none; z-index: 5; }
+
+    /* cursors */
+    canvas[data-cursor="sel"] { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><g fill="none" stroke="white" stroke-width="2.5"><path d="M3 10V3h7M22 3h7v7M29 22v7h-7M10 29H3v-7"/></g></svg>') 16 16, pointer; }
+    canvas[data-cursor="move"] { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><g stroke="%2348ff48" stroke-width="2.5" fill="none"><circle cx="16" cy="16" r="9"/><path d="M16 1v8M16 23v8M1 16h8M23 16h8"/></g><circle cx="16" cy="16" r="2" fill="%2348ff48"/></svg>') 16 16, crosshair; }
+    canvas[data-cursor="attack"] { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><g stroke="%23ff3b30" stroke-width="2.5" fill="none"><circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="5"/><path d="M16 0v8M16 24v8M0 16h8M24 16h8"/></g></svg>') 16 16, crosshair; }
+    canvas[data-cursor="no"] { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><g stroke="%23ff3b30" stroke-width="3" fill="none"><circle cx="16" cy="16" r="11"/><path d="M8 8l16 16"/></g></svg>') 16 16, not-allowed; }
+
+    /* the side panel */
+    #side { width: 236px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 10px; box-sizing: border-box;
+        background: linear-gradient(180deg, #2b2f2c, #1a1d1b); border-left: 2px solid #4a514b; box-shadow: inset 1px 0 0 #000; color: #cfe8c4; }
+    .brand { text-align: center; padding: 6px 0 8px; border-bottom: 1px solid #3c423d; }
+    .brand h1 { margin: 0; font-size: 22px; letter-spacing: 6px; color: #e8d9a0; text-shadow: 0 2px 0 #000, 0 0 12px rgba(232,200,100,0.25); font-weight: 800; }
+    .brand small { display: block; font-size: 10px; letter-spacing: 3px; color: #7f8f7a; margin-top: 2px; }
+    .frame { background: #0e100f; border: 2px solid #050605; outline: 1px solid #586058; padding: 4px; }
+    .label { font-size: 10px; letter-spacing: 3px; color: #8fa889; margin-bottom: 4px; }
+    #radar { width: 200px; height: 200px; display: block; image-rendering: pixelated; cursor: crosshair; }
+    #selinfo { min-height: 64px; font-size: 13px; }
+    #selinfo .row { display: flex; align-items: center; gap: 8px; padding: 3px 2px; }
+    #selinfo .row b { margin-left: auto; color: #fff; }
+    #selinfo .muted { color: #6f7d6b; font-size: 12px; padding: 4px 2px; }
+    .icon { width: 12px; height: 12px; display: inline-block; background: #4cff4c; box-shadow: 0 0 6px rgba(76,255,76,0.6); }
+    .icon.inf { width: 7px; height: 7px; margin: 0 2.5px; border-radius: 50%; }
+    #help { font-size: 11.5px; line-height: 1.65; color: #a9b9a3; }
+    #help kbd { background: #343a35; border: 1px solid #4b534c; border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 10.5px; color: #e6f0e2; font-family: inherit; }
+    #note { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); color: #e8d9a0; font-size: 14px; letter-spacing: 2px;
+        background: rgba(0,0,0,0.55); padding: 6px 14px; border: 1px solid #5a5a40; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+
+    #loading { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        background: radial-gradient(ellipse at center, #1d2420, #070807); color: #e8d9a0; transition: opacity 0.8s; }
+    #loading.done { opacity: 0; pointer-events: none; }
+    #loading h1 { margin: 0; font-size: 46px; letter-spacing: 14px; text-shadow: 0 3px 0 #000, 0 0 30px rgba(232,200,100,0.3); }
+    #loadtrack { width: 320px; height: 8px; background: #111; border: 1px solid #4a514b; }
+    #loadbar { width: 0; height: 100%; background: linear-gradient(90deg, #6d8f3c, #c9d77a); transition: width 0.2s; }
+    #loadtext { font-size: 12px; letter-spacing: 3px; color: #8fa889; }
+
+    /* money and the build panel */
+    #credits { font: 700 20px/1 "Consolas", "Courier New", monospace; color: #f4d36b; text-align: center; letter-spacing: 2px; padding: 6px 0;
+        text-shadow: 0 0 10px rgba(244,211,107,0.35); }
+    #credits.gain { animation: gain 0.6s; }
+    @keyframes gain { 0% { color: #fff; transform: scale(1.15); } 100% { color: #f4d36b; transform: scale(1); } }
+    #build { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .bbtn { position: relative; overflow: hidden; height: 44px; padding: 4px 6px; text-align: left; cursor: pointer; font: inherit;
+        background: linear-gradient(180deg, #3a423b, #262b27); border: 1px solid #5a645b; color: #e6f0e2; border-radius: 2px; }
+    .bbtn:hover { border-color: #9fd38a; }
+    .bbtn .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(120, 220, 90, 0.28); }
+    .bbtn .nm { position: relative; display: block; font-size: 11.5px; font-weight: 600; }
+    .bbtn .cost { position: relative; display: block; font-size: 11px; color: #f4d36b; }
+    .bbtn .cnt { position: absolute; right: 5px; top: 3px; font-size: 12px; font-weight: 700; color: #9dff7a; }
+    .bbtn.poor .cost { color: #ff6a5a; }
+    .bbtn.off { opacity: 0.35; cursor: not-allowed; }
+    .bbtn.new { animation: glow 0.8s 3; }
+    @keyframes glow { 50% { border-color: #f4d36b; box-shadow: 0 0 12px rgba(244,211,107,0.7); } }
+    #intel { font-size: 11.5px; letter-spacing: 1px; color: #8fa889; text-align: center; padding: 4px; border: 1px solid #2c332d; }
+    #intel.hot { color: #ffb0a0; border-color: #7a2a20; background: rgba(120, 30, 20, 0.25); }
+    #intel b { color: #ff6a5a; }
+
+    /* the briefing on the loading screen, the end screen, pause */
+    #brief { display: none; max-width: 520px; text-align: center; color: #cfe8c4; font-size: 14px; line-height: 1.6; }
+    #brief h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: 5px; color: #8fa889; font-weight: 600; }
+    #brief p { margin: 6px 0; }
+    #brief b { color: #f4d36b; }
+    .go { margin-top: 16px; padding: 10px 34px; font: 700 15px "Segoe UI", sans-serif; letter-spacing: 4px; cursor: pointer; color: #10140f;
+        background: linear-gradient(180deg, #d7e98c, #8fb34a); border: 0; border-radius: 2px; box-shadow: 0 0 24px rgba(200, 230, 120, 0.3); }
+    .go:hover { filter: brightness(1.1); }
+    #end, #paused { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+        background: rgba(5, 7, 6, 0.78); color: #cfe8c4; }
+    #endtitle { margin: 0; font-size: 40px; letter-spacing: 10px; text-shadow: 0 3px 0 #000; }
+    #endtitle.won { color: #f4d36b; } #endtitle.lost { color: #ff6a5a; }
+    #endstats { display: grid; gap: 4px; min-width: 280px; margin-top: 8px; }
+    #endstats div { display: flex; justify-content: space-between; border-bottom: 1px solid #2c332d; padding: 3px 0; }
+    #endstats b { color: #fff; }
+    #paused h1 { letter-spacing: 12px; color: #e8d9a0; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<div id="app">
+    <div id="view"><div id="note"></div></div>
+    <div id="side">
+        <div class="brand"><h1>IRONFRONT</h1><small>OPERATION VALLEY</small></div>
+        <div class="frame" id="credits">$ 0</div>
+        <div id="intel"></div>
+        <div><div class="label">RADAR</div><div class="frame"><canvas id="radar" width="200" height="200"></canvas></div></div>
+        <div><div class="label">BUILD</div><div id="build"></div></div>
+        <div><div class="label">SELECTED</div><div class="frame" id="selinfo"></div></div>
+        <div id="help">
+            <div><kbd>Drag</kbd> box select · <kbd>Click</kbd> unit · <kbd>Dbl</kbd> all of a kind</div>
+            <div><kbd>Click</kbd>/<kbd>Right</kbd> map: move · enemy: <span style="color:#ff5a4a">attack</span></div>
+            <div><kbd>Ctrl</kbd>+<kbd>1-9</kbd> team · <kbd>1-9</kbd> recall · <kbd>X</kbd> stop</div>
+            <div><kbd>WASD</kbd>/edge scroll · wheel zoom · <kbd>P</kbd> pause</div>
+            <div><kbd>Middle drag</kbd>/<kbd>Q</kbd><kbd>E</kbd> turn &amp; tilt · <kbd>Home</kbd> reset</div>
+        </div>
+    </div>
+</div>
+<div id="selbox"></div>
+<div id="loading"><h1>IRONFRONT</h1><div id="loadtrack"><div id="loadbar"></div></div><div id="loadtext">LOADING THE BATTLEFIELD</div>
+    <div id="brief">
+        <h2>OPERATION VALLEY</h2>
+        <p>An enemy army has dug in at the <b>north-east</b> end of the valley, behind gun turrets.
+           Our base holds the <b>south west</b>.</p>
+        <p>Send the <b>harvester</b> to mine gold, spend it on riflemen and tanks,
+           then <b>destroy every enemy building</b>. Expect their attack waves: hold the base.</p>
+        <p style="color:#8fa889;font-size:12.5px">Drag to select · click to move or attack · build from the side panel</p>
+        <button class="go" id="go">START MISSION</button>
+    </div>
+</div>
+<div id="end"><h1 id="endtitle"></h1><div id="endtext"></div><div id="endstats"></div><button class="go" id="again">PLAY AGAIN</button></div>
+<div id="paused"><h1>PAUSED</h1><div>press P to continue</div></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IRONFRONT · real-time strategy in your browser</title>
+<meta name="description" content="IRONFRONT: a free real-time strategy game that runs in the browser. Harvest gold, build tanks and riflemen, and destroy the enemy base. Built with three.js.">
+<meta property="og:title" content="IRONFRONT · real-time strategy in your browser">
+<meta property="og:description" content="Harvest gold, build an army, destroy the enemy base. Free, in the browser, no install.">
+<meta property="og:image" content="site/img/battle.jpg">
+<style>
+    :root { --gold: #f4d36b; --green: #9fd38a; --bg: #0b0d0c; --panel: #151916; --line: #2c332d; --text: #cfe0c8; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", Tahoma, system-ui, sans-serif; }
+    a { color: var(--green); }
+    header { position: relative; min-height: 92vh; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+        background: linear-gradient(180deg, rgba(11,13,12,0.35), rgba(11,13,12,0.92) 82%, var(--bg)), url('site/img/battle.jpg') center/cover no-repeat; }
+    header .in { padding: 40px 20px; max-width: 820px; }
+    h1 { margin: 0; font-size: clamp(44px, 9vw, 96px); letter-spacing: 0.16em; color: #e8d9a0; text-shadow: 0 4px 0 #000, 0 0 40px rgba(232,200,100,0.35); }
+    .tag { margin: 8px 0 28px; font-size: clamp(16px, 2.4vw, 22px); color: #e6efe0; text-shadow: 0 2px 6px #000; }
+    .play { display: inline-block; padding: 16px 46px; font-weight: 800; font-size: 18px; letter-spacing: 0.25em; color: #10140f; text-decoration: none;
+        background: linear-gradient(180deg, #d7e98c, #8fb34a); border-radius: 3px; box-shadow: 0 0 40px rgba(200,230,120,0.35); transition: transform 0.15s; }
+    .play:hover { transform: translateY(-2px) scale(1.03); }
+    .sub { margin-top: 14px; font-size: 13px; color: #a9b9a3; }
+    main { max-width: 1080px; margin: 0 auto; padding: 0 20px 60px; }
+    section { margin: 70px 0; }
+    h2 { font-size: 13px; letter-spacing: 0.4em; color: #8fa889; margin: 0 0 18px; font-weight: 700; }
+    .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .shots img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 3px; }
+    .shots figcaption { font-size: 13px; color: #8fa889; margin-top: 6px; }
+    .feat { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 18px; }
+    .card b { display: block; color: var(--gold); margin-bottom: 4px; letter-spacing: 0.05em; }
+    .card span { font-size: 14.5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    td:first-child { white-space: nowrap; color: #e6f0e2; width: 34%; }
+    kbd { background: #343a35; border: 1px solid #4b534c; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; font: 12.5px inherit; color: #e6f0e2; }
+    .tech { font-size: 14.5px; }
+    footer { border-top: 1px solid var(--line); padding: 26px 20px; text-align: center; font-size: 13px; color: #7f8f7a; }
+    @media (max-width: 720px) { .shots { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+    <div class="in">
+        <h1>IRONFRONT</h1>
+        <p class="tag">Real-time strategy in your browser. Harvest gold, build an army, and wipe the enemy base off the map.</p>
+        <a class="play" href="game/">PLAY NOW</a>
+        <p class="sub">Free · no install · desktop browser with a mouse recommended</p>
+    </div>
+</header>
+<main>
+    <section>
+        <h2>THE MISSION</h2>
+        <p><b style="color:var(--gold)">Operation Valley.</b> An enemy army has dug in at the north-east end of a river valley, behind gun turrets.
+            You hold the south west with a small strike force, a factory, barracks and one harvester.
+            Mine gold, build up, scout through the dark, read the intel, hold off their attack waves, and destroy every enemy building.</p>
+        <div class="shots">
+            <figure><img src="site/img/base.jpg" alt="Your base with a selected strike force" loading="lazy"><figcaption>Your base: box-select a strike force, the map dark until you explore it</figcaption></figure>
+            <figure><img src="site/img/battle.jpg" alt="Tanks fighting at the enemy base" loading="lazy"><figcaption>Assault on the enemy base: turrets, tanks and riflemen trading fire</figcaption></figure>
+        </div>
+    </section>
+    <section>
+        <h2>WHAT'S IN IT</h2>
+        <div class="feat">
+            <div class="card"><b>Classic RTS controls</b><span>Drag-box selection, click to move, control groups, double-click to select a kind, a radar you can click.</span></div>
+            <div class="card"><b>Economy</b><span>A harvester mines gold fields and unloads at your refinery. Spend it on riflemen, buggies, four kinds of tank, a walking Titan and more harvesters.</span></div>
+            <div class="card"><b>The right unit at the right time</b><span>Units unlock as the mission goes on, and each one beats something and loses to something else. The intel warns you what the next wave is 45 seconds out: build the counter in time.</span></div>
+            <div class="card"><b>A computer opponent</b><span>It builds its own army, guards its base, and sends growing attack waves at yours.</span></div>
+            <div class="card"><b>Real combat</b><span>Turrets that track and fire on the move, splash damage, buildings that smoke and burn as they fall, wrecks that stay a while.</span></div>
+            <div class="card"><b>Fog of war</b><span>The valley is black until your units see it. What you have seen stays open.</span></div>
+            <div class="card"><b>A camera you can turn</b><span>The classic angle by default; drag the middle mouse button to turn and tilt the battlefield.</span></div>
+        </div>
+    </section>
+    <section>
+        <h2>CONTROLS</h2>
+        <table>
+            <tr><td><kbd>Drag</kbd> · <kbd>Click</kbd></td><td>select units (<kbd>Shift</kbd> adds, double-click selects all of a kind on screen)</td></tr>
+            <tr><td><kbd>Click</kbd> / <kbd>Right-click</kbd> ground</td><td>move there; the group spreads out around the spot</td></tr>
+            <tr><td><kbd>Click</kbd> an enemy</td><td>attack it (units also fire on their own at enemies close by)</td></tr>
+            <tr><td>Build panel</td><td>left click builds (paid at once), right click cancels and refunds</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>1-9</kbd> · <kbd>1-9</kbd></td><td>save a team · recall it (twice: jump to it)</td></tr>
+            <tr><td><kbd>WASD</kbd> · screen edge · wheel</td><td>scroll · zoom</td></tr>
+            <tr><td><kbd>Middle drag</kbd> · <kbd>Q</kbd>/<kbd>E</kbd> · <kbd>Home</kbd></td><td>turn and tilt the view · reset it</td></tr>
+            <tr><td><kbd>X</kbd> · <kbd>Esc</kbd> · <kbd>P</kbd></td><td>stop · deselect · pause</td></tr>
+        </table>
+    </section>
+    <section class="tech">
+        <h2>UNDER THE HOOD</h2>
+        <p>Plain JavaScript modules and <a href="https://threejs.org">three.js</a>, no build step, no server code: the whole game is static files.
+            The terrain, river, water, explosions and sounds are generated in code; the 3D models are free CC0 assets by
+            <a href="https://quaternius.com">Quaternius</a>. Source on <a href="https://github.com/born2net/ironfront">GitHub</a>.</p>
+    </section>
+</main>
+<footer>IRONFRONT · code MIT licence · models CC0 by Quaternius · an original game, not affiliated with any other game or publisher</footer>
+</body>
+</html>
