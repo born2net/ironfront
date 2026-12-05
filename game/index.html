@@ -44,6 +44,25 @@
     #note { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); color: #bff0ff; font-size: 14px; letter-spacing: 2px; white-space: nowrap;
         background: rgba(4,10,20,0.7); padding: 6px 14px; border: 1px solid #3a6a8a; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 
+    /* the view cube, bottom right over the map: it turns with the camera */
+    #viewcube { position: absolute; right: 18px; bottom: 18px; width: 96px; height: 96px; perspective: 260px; cursor: grab; z-index: 3; user-select: none; }
+    #viewcube:active { cursor: grabbing; }
+    #cube { position: absolute; left: 22px; top: 22px; width: 52px; height: 52px; transform-style: preserve-3d; }
+    #cube div { position: absolute; width: 52px; height: 52px; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+        font: 700 13px "Segoe UI", sans-serif; letter-spacing: 1px; color: #dff6ff; background: rgba(30, 60, 90, 0.82);
+        border: 1px solid #7fd8f5; box-shadow: inset 0 0 12px rgba(92, 232, 255, 0.25); backface-visibility: hidden; }
+    #cube div:hover { background: rgba(60, 130, 170, 0.92); color: #fff; }
+    #cube .f-s { transform: translateZ(26px); }
+    #cube .f-n { transform: rotateY(180deg) translateZ(26px); }
+    #cube .f-e { transform: rotateY(90deg) translateZ(26px); }
+    #cube .f-w { transform: rotateY(-90deg) translateZ(26px); }
+    #cube .f-top { transform: rotateX(90deg) translateZ(26px); background: rgba(40, 80, 110, 0.9); font-size: 11px; }
+    #cube .f-bot { transform: rotateX(-90deg) translateZ(26px); }
+    #cube .f-n { color: #ff8a70; }
+    #cubehome { position: absolute; right: -2px; bottom: -4px; width: 22px; height: 22px; padding: 0; font-size: 12px; line-height: 20px; cursor: pointer;
+        color: #bfe8ff; background: rgba(10, 20, 34, 0.8); border: 1px solid #3a6a8a; border-radius: 50%; }
+    #cubehome:hover { color: #fff; border-color: #7fd8f5; }
+
     /* the mission objectives, top left over the map */
     #objectives { position: absolute; top: 12px; left: 12px; max-width: 340px; padding: 8px 12px 8px; background: rgba(4,10,20,0.68); border: 1px solid #2f4a64;
         border-left: 3px solid #5ce8ff; color: #c8dcf0; font-size: 12.5px; pointer-events: none; display: none; }
@@ -153,6 +172,11 @@
 <div id="app">
     <div id="view"><div id="note"></div>
         <div id="objectives"><h3 id="mname"></h3><ul id="objlist"></ul></div>
+        <div id="viewcube" title="Drag to turn and tilt the view · click a side to look from there · double-click: classic view">
+            <div id="cube"><div class="f-s" data-face="s">S</div><div class="f-n" data-face="n">N</div><div class="f-e" data-face="e">E</div>
+                <div class="f-w" data-face="w">W</div><div class="f-top" data-face="top">TOP</div><div class="f-bot"></div></div>
+            <button id="cubehome" title="Classic view (Home)">⌂</button>
+        </div>
     </div>
     <div id="side">
         <div class="brand"><h1>IRONFRONT</h1><small><span id="brandsub">KESSAR</span> · <span class="ver"></span></small></div>
@@ -171,7 +195,7 @@
             <div><kbd>Ctrl</kbd>+<kbd>1-9</kbd> team · <kbd>1-9</kbd> recall · <kbd>X</kbd> stop</div>
             <div><kbd>Tab</kbd> structures/forces · <kbd>Esc</kbd> cancel placing</div>
             <div><kbd>WASD</kbd>/edge scroll · wheel zoom · <kbd>P</kbd> pause · <kbd>M</kbd> sound</div>
-            <div><kbd>Middle drag</kbd>/<kbd>Q</kbd><kbd>E</kbd> turn &amp; tilt · <kbd>Home</kbd> reset</div>
+            <div><kbd>Middle drag</kbd> move the map · view cube/<kbd>Q</kbd><kbd>E</kbd> turn &amp; tilt · <kbd>Home</kbd> reset</div>
         </div>
     </div>
 </div>

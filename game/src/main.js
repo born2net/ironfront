@@ -709,16 +709,20 @@ canvas.addEventListener('mousedown', (e) => {
         return;
     }
     if (e.button === 0) down = {x: e.clientX, y: e.clientY, drag: false};
-    if (e.button === 1) { e.preventDefault(); down = {x: e.clientX, y: e.clientY, orbit: true, yaw: cam.yaw, pitch: cam.pitch}; }
+    if (e.button === 1) {   // middle button: grab the ground and drag the map
+        e.preventDefault();
+        const g = groundAt(e.clientX, e.clientY);
+        if (g) down = {x: e.clientX, y: e.clientY, pan: g};
+    }
     if (e.button === 2) rightClick(e.clientX, e.clientY);
 });
 window.addEventListener('mousemove', (e) => {
     const r = canvas.getBoundingClientRect();
     mouse = {x: e.clientX, y: e.clientY, inside: e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom};
     if (!down) return;
-    if (down.orbit) {   // middle drag: left/right turns the map, up/down tilts it
-        cam.yaw = down.yaw - (e.clientX - down.x) * 0.006;
-        cam.pitch = THREE.MathUtils.clamp(down.pitch + (e.clientY - down.y) * 0.004, PITCH_MIN, PITCH_MAX);
+    if (down.pan) {   // the grabbed ground point stays under the mouse
+        const g = groundAt(e.clientX, e.clientY);
+        if (g) { cam.x += down.pan.x - g.x; cam.z += down.pan.z - g.z; placeCamera(); }
         return;
     }
     if (!down.drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.drag = true;
@@ -731,7 +735,7 @@ window.addEventListener('mouseup', (e) => {
     if (!down) return;
     const d = down;
     down = null;
-    if (d.orbit || e.button !== 0) return;
+    if (d.pan || e.button !== 0) return;
     box.style.display = 'none';
     if (d.drag) {
         const x0 = Math.min(d.x, e.clientX), x1 = Math.max(d.x, e.clientX), y0 = Math.min(d.y, e.clientY), y1 = Math.max(d.y, e.clientY);
@@ -800,6 +804,52 @@ function updateCursor() {
     canvas.dataset.cursor = c;
 }
 
+// ---------------- the view cube ----------------
+// a small 3D cube in the corner that turns with the camera: drag it to turn and tilt the view, click a side to look
+// from there (N E S W, TOP), double-click or Home for the classic view
+const cubeEl = $('cube');
+let cubeDrag = null, turn = null;   // turn: an eased move of the view to a yaw/pitch
+function turnTo(yaw, pitch) {
+    const dy = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));   // the short way round
+    turn = {yaw: cam.yaw + dy, pitch: THREE.MathUtils.clamp(pitch, PITCH_MIN, PITCH_MAX)};
+}
+function updateCube(dt) {
+    if (turn) {
+        const k = Math.min(1, dt * 7);
+        cam.yaw += (turn.yaw - cam.yaw) * k;
+        cam.pitch += (turn.pitch - cam.pitch) * k;
+        if (Math.abs(turn.yaw - cam.yaw) < 0.002 && Math.abs(turn.pitch - cam.pitch) < 0.002) { cam.yaw = turn.yaw; cam.pitch = turn.pitch; turn = null; }
+    }
+    cubeEl.style.transform = `rotateX(${(-cam.pitch * 180 / Math.PI).toFixed(2)}deg) rotateY(${(-cam.yaw * 180 / Math.PI).toFixed(2)}deg)`;
+}
+const FACE_VIEW = {n: [Math.PI, null], s: [0, null], e: [Math.PI / 2, null], w: [-Math.PI / 2, null], top: [null, PITCH_MAX]};
+$('viewcube').addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    unlockAudio();
+    cubeDrag = {x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, moved: false, face: e.target.dataset.face};
+    turn = null;
+});
+window.addEventListener('mousemove', (e) => {
+    if (!cubeDrag) return;
+    const dx = e.clientX - cubeDrag.x, dy = e.clientY - cubeDrag.y;
+    if (Math.hypot(dx, dy) > 3) cubeDrag.moved = true;
+    if (!cubeDrag.moved) return;
+    cam.yaw = cubeDrag.yaw - dx * 0.012;
+    cam.pitch = THREE.MathUtils.clamp(cubeDrag.pitch + dy * 0.008, PITCH_MIN, PITCH_MAX);
+});
+window.addEventListener('mouseup', () => {
+    if (!cubeDrag) return;
+    const c = cubeDrag;
+    cubeDrag = null;
+    if (c.moved || !c.face) return;
+    const [yaw, pitch] = FACE_VIEW[c.face];
+    turnTo(yaw ?? cam.yaw, pitch ?? (c.face === 'top' ? PITCH_MAX : Math.min(cam.pitch, PITCH0)));
+    sfx.tab();
+});
+$('viewcube').addEventListener('dblclick', () => turnTo(0, PITCH0));
+$('cubehome').addEventListener('click', (e) => { e.stopPropagation(); turnTo(0, PITCH0); sfx.tab(); });
+
 // ---------------- keyboard ----------------
 const keys = new Set();
 let lastGroupKey = {n: null, t: 0};
@@ -808,7 +858,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'm' || e.key === 'M') { unlockAudio(); setMuted(!isMuted()); showMute(); flashNote(isMuted() ? 'Sound off (M)' : 'Sound on (M)'); }
     if (!running()) return;
     if (e.key === 'Escape') { if (placing) cancelPlacing(); else setSelection([], false); }
-    if (e.key === 'Home') { cam.yaw = 0; cam.pitch = PITCH0; }   // back to the classic view
+    if (e.key === 'Home') turnTo(0, PITCH0);   // back to the classic view
     if (e.key.toLowerCase() === 'x' && !e.ctrlKey) { for (const u of selection) u.stop(); }
     if (e.key === 'p' || e.key === 'P') { paused = !paused; $('paused').style.display = paused ? 'flex' : 'none'; }
     if (e.key === 'Tab') { e.preventDefault(); showTab(tab === 's' ? 'u' : 's'); sfx.tab(); }
@@ -1203,6 +1253,7 @@ async function start() {
         fx.update(dt, camera);
         water.material.uniforms.uTime.value = t;
         for (const o of ores) if (o.parent) o.rotation.y += dt * 0.15;   // the crystals turn slowly
+        updateCube(dt);
         placeCamera(fx.shake);
         updatePlacing();
         if ((cursorT -= dt) <= 0) { cursorT = 0.08; updateCursor(); }

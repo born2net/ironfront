@@ -72,7 +72,8 @@ Any static web server from the `game/` folder (ES modules do not load from `file
 | Build panel | left click builds (paid at once), right click cancels with a refund; Tab switches structures / forces |
 | Finished structure | click its button, then click the map to place it; Esc or right-click cancels placing |
 | P / M | pause / sound on-off |
-| Middle drag / Q E | turn (left-right) and tilt (up-down) the view; Home resets |
+| Middle drag | move the map |
+| View cube (bottom right) / Q E | drag to turn and tilt the view, click a side to look from there; ⌂, double-click or Home resets |
 | Ctrl+1-9 / 1-9 | save / recall a team |
 | WASD, screen edge | scroll; wheel zooms |
 | X / Esc | stop / deselect |

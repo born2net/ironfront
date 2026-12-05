@@ -154,7 +154,8 @@ explored ground, no water/slope/plants/structures under it, no units in the way.
 
 ## Rendering notes
 
-- Camera: orbit with yaw/pitch (default pitch 57 deg, range 32-86), middle-drag / Q / E, Home resets; pan clamps
+- Camera: orbit with yaw/pitch (default pitch 57 deg, range 32-86) turned by the view cube (bottom right: drag, click a
+  side, double-click/⌂/Home resets, eased by `turnTo`) or Q / E; middle-drag grabs and pans the map; pan clamps
   18 units inside the map edge. Fog and the shadow box scale with zoom and tilt.
 - Shroud: `Shroud.patch(material)` adds a shroud lookup in every standard material; ShaderMaterials (the water)
   are skipped and carry their own lookup (`uShroud` uniform). Call `shroud.patchObject(obj)` for anything new
