@@ -26,6 +26,10 @@ export const BUILD = [
     {key: 'tankHeavy', label: 'Juggernaut', cost: 1300, time: 15, from: 'factory', needs: ['factory', 'lab'], tip: 'Thick armour, big gun, slow.'},
     {key: 'mech', label: 'Titan Walker', cost: 1800, time: 18, from: 'factory', needs: ['factory', 'lab'], tip: 'A walking war machine: strong against everything.'},
     {key: 'harvester', label: 'Harvester', cost: 1200, time: 12, from: 'factory', needs: ['factory', 'refinery'], tip: 'Mines flux. More harvesters, more credits.'},
+    // the Swarm's own robots (never in the player's tech)
+    {key: 'skitter', label: 'Skitter', cost: 150, time: 5, from: 'barracks', needs: ['barracks'], pack: 3, tip: 'A tiny robot that runs at you and blows itself up. Built in packs of three.'},
+    {key: 'brute', label: 'Brute', cost: 700, time: 10, from: 'barracks', needs: ['barracks'], tip: 'A big brawler robot. Splits into two Skitters when it falls.'},
+    {key: 'colossus', label: 'Colossus', cost: 3000, time: 30, from: 'factory', needs: ['factory'], tip: 'The Swarm war giant.'},
 ];
 export const byKey = Object.fromEntries(BUILD.map((b) => [b.key, b]));
 export const isStructure = (key) => byKey[key]?.from === 'hq';
@@ -181,9 +185,11 @@ export class Game {
                     if (team === 'player') this.events.ready(key);
                     continue;
                 }
-                const u = this.make.unit(team, key, building);
-                if (team === 'player') { this.stats.built++; this.world.note(`${byKey[key].label} ready`); this.world.sfx.ready(); }
-                else this.newEnemy(u);
+                for (let i = 0; i < (byKey[key].pack || 1); i++) {   // a pack of skitters comes out at once
+                    const u = this.make.unit(team, key, building);
+                    if (team === 'player') { this.stats.built++; this.world.note(`${byKey[key].label} ready`); this.world.sfx.ready(); this.world.sfx.say('Unit ready', 'unit'); }
+                    else this.newEnemy(u);
+                }
             }
         }
         this.updateAI(dt);
@@ -197,6 +203,7 @@ export class Game {
         return W[n < W.length ? n : Math.max(0, W.length - 2) + ((n - W.length) % Math.min(2, W.length))];
     }
     newEnemy(u) {
+        if (u.def.boss && this.time > 5) this.world.sfx.say('Warning. Colossus detected', 'colossus', 60);
         if (this.ai.guards.size < this.ai.guardsMax) this.ai.guards.add(u);   // the first few stay home as guards
     }
     updateAI(dt) {
@@ -215,12 +222,12 @@ export class Game {
         // the intel: what the next wave is, ahead of time (only with a working sensor array)
         if (ai.waveT <= INTEL_AHEAD && ai.warned !== ai.wave) {
             ai.warned = ai.wave;
-            if (this.sensors()) { w.note(`INTEL: ${plan.type} attack coming - ${plan.advice}`, 7); w.sfx.alert(); }
+            if (this.sensors()) { w.note(`INTEL: ${plan.type} attack coming - ${plan.advice}`, 7); w.sfx.alert(); w.sfx.say(`Intel: ${plan.type} attack coming`, 'intel', 10); }
         }
         for (const g of ai.guards) if (g.dead) ai.guards.delete(g);
         // a wave is beaten when every unit of it is dead
         for (const g of ai.groups) {
-            if (!g.done && g.units.every((u) => u.dead)) { g.done = true; ai.beaten++; w.note(`${g.type} wave destroyed!`, 3); w.sfx.ready(); }
+            if (!g.done && g.units.every((u) => u.dead)) { g.done = true; ai.beaten++; w.note(`${g.type} wave destroyed!`, 3); w.sfx.ready(); w.sfx.say('Attack wave destroyed', 'wavedown', 4); }
         }
 
         // defend: player units near the base bring every idle unit at home onto them
@@ -252,6 +259,8 @@ export class Game {
             ai.waveT = Math.max(70, ai.interval - ai.wave * 6);
             w.note(`Swarm ${plan.type} attack incoming!`);
             w.sfx.alert();
+            w.sfx.say(army.some((u) => u.def.boss) ? 'Warning. Colossus approaching' : 'Warning. Swarm attack incoming', 'wave', 10);
+            w.music.battle(0.5);
         }
     }
 
@@ -297,6 +306,7 @@ export class Game {
                 changed = true;
                 this.world.note(`Objective complete: ${o.text}`, 3);
                 this.world.sfx.objective();
+                this.world.sfx.say('Objective complete', 'objective', 2);
             }
         }
         if (changed) this.events.objectives(this.shownObjectives(), this.objectives);

@@ -30,6 +30,9 @@ const WAVE = {
     mixed: {type: 'mixed', mix: ['soldier', 'buggy', 'tank', 'tankLight'], advice: 'tanks with rovers behind them'},
     heavy: {type: 'heavy armour', mix: ['tank', 'tankHeavy', 'tankHeavy', 'tankDestroyer'], advice: 'mass Railgun Tanks'},
     titans: {type: 'titans', mix: ['mech', 'tankHeavy', 'tank'], advice: 'Railgun Tanks and Titans of your own'},
+    skitters: {type: 'skitter swarm', mix: ['skitter', 'skitter', 'soldier'], advice: 'kill them at range: rovers and turrets, keep tanks back'},
+    brutes: {type: 'brutes', mix: ['brute', 'brute', 'skitter', 'soldier'], advice: 'shoot them from afar - they split into Skitters when they fall'},
+    colossus: {type: 'COLOSSUS', mix: ['colossus', 'tank', 'skitter', 'brute'], advice: 'focus every Railgun Tank on the giant'},
 };
 
 export const LEVELS = [
@@ -43,9 +46,9 @@ export const LEVELS = [
         player: {buildings: [P_HQ], units: [['soldier', 2, -1], ['soldier', 3.4, -1], ['soldier', 4.8, -1], ['soldier', 2, 0.4], ['soldier', 3.4, 0.4], ['soldier', 4.8, 0.4],
             ['tankLight', 6, -7], ['tankLight', 10, -9]]},
         enemy: {buildings: [E_HQ, E_BARRACKS, E_REACTOR, ...E_TURRETS],
-            units: [['soldier', -2, 16], ['soldier', 0, 16], ['soldier', 2, 16], ['soldier', 0, 18], ['tankLight', 0, 21]]},
-        ai: {credits: 600, income: 3, units: ['soldier', 'buggy', 'tankLight'], guards: 5, waveStart: 330, interval: 150, size: 2,
-            waves: [WAVE.scouts, WAVE.infantry]},
+            units: [['soldier', -2, 16], ['soldier', 0, 16], ['soldier', 2, 16], ['skitter', -1, 19], ['skitter', 1, 19], ['brute', 0, 22]]},
+        ai: {credits: 600, income: 3, units: ['soldier', 'skitter'], guards: 5, waveStart: 330, interval: 150, size: 2,
+            waves: [WAVE.scouts, WAVE.skitters]},
         sequential: true,
         objectives: [
             {type: 'build', role: 'reactor', text: 'Build a Reactor: it powers the base'},
@@ -67,8 +70,8 @@ export const LEVELS = [
             units: [['soldier', 2, -1], ['soldier', 3.4, -1], ['soldier', 4.8, -1], ['soldier', 2, 0.4], ['tankLight', 6, -7], ['tankLight', 10, -9]]},
         enemy: {buildings: [E_HQ, E_FACTORY, E_BARRACKS, E_REACTOR, E_REACTOR2, ...E_TURRETS, ...E_TURRETS_OUT],
             units: [['tank', -4, 18], ['tank', 4, 19], ['soldier', -2, 16], ['soldier', 0, 16], ['soldier', 2, 16]]},
-        ai: {credits: 2500, income: 9, units: ['soldier', 'buggy', 'tankLight', 'tank'], guards: 4, waveStart: 140, interval: 100, size: 3,
-            waves: [WAVE.infantry, WAVE.mixed, WAVE.armour, WAVE.mixed]},
+        ai: {credits: 2500, income: 9, units: ['soldier', 'buggy', 'tankLight', 'tank', 'skitter', 'brute'], guards: 4, waveStart: 140, interval: 100, size: 3,
+            waves: [WAVE.skitters, WAVE.mixed, WAVE.brutes, WAVE.armour]},
         objectives: [
             {type: 'build', role: 'factory', text: 'Build a War Factory'},
             {type: 'build', role: 'radar', text: 'Build a Sensor Array'},
@@ -86,9 +89,9 @@ export const LEVELS = [
         player: {buildings: [P_HQ, P_REACTOR, P_REFINERY, P_BARRACKS, P_FACTORY, P_RADAR], harvesters: 1,
             units: [['soldier', 2, -1], ['soldier', 3.4, -1], ['soldier', 4.8, -1], ['soldier', 2, 0.4], ['tank', 2, -8], ['tank', 6.5, -6], ['tankLight', 10, -9]]},
         enemy: {buildings: [E_HQ, E_FACTORY, E_BARRACKS, E_REACTOR, E_REACTOR2, E_REACTOR3, ...E_TURRETS, ...E_TURRETS_OUT, ...E_TURRETS_REAR],
-            units: [['tank', -4, 18], ['tank', 4, 19], ['tankLight', 0, 22], ['soldier', -2, 16], ['soldier', 0, 16], ['soldier', 2, 16]]},
-        ai: {credits: 3000, income: 11, units: ['soldier', 'buggy', 'tankLight', 'tank', 'tankDestroyer'], guards: 4, waveStart: 180, interval: 110, size: 3,
-            waves: [WAVE.infantry, WAVE.armour, WAVE.mixed, WAVE.armour]},
+            units: [['tank', -4, 18], ['tank', 4, 19], ['brute', 0, 22], ['soldier', -2, 16], ['soldier', 0, 16], ['soldier', 2, 16]]},
+        ai: {credits: 3000, income: 11, units: ['soldier', 'buggy', 'tankLight', 'tank', 'tankDestroyer', 'skitter', 'brute'], guards: 4, waveStart: 180, interval: 110, size: 3,
+            waves: [WAVE.brutes, WAVE.armour, WAVE.skitters, WAVE.mixed, WAVE.brutes]},
         objectives: [
             {type: 'build', role: 'lab', text: 'Build a Research Lab'},
             {type: 'destroy', role: 'reactor', text: 'Destroy the Swarm reactors'},
@@ -106,8 +109,8 @@ export const LEVELS = [
             units: [['soldier', 2, -1], ['soldier', 3.4, -1], ['soldier', 4.8, -1], ['tank', 2, -8], ['tank', 6.5, -6], ['tankLight', 10, -9], ['tankHeavy', -3, -9]]},
         enemy: {buildings: [E_HQ, E_FACTORY, E_BARRACKS, E_REACTOR, E_REACTOR2, E_REACTOR3, ...E_TURRETS, ...E_TURRETS_OUT, ...E_TURRETS_REAR],
             units: [['tank', -4, 18], ['tank', 4, 19], ['tankHeavy', 0, 22], ['soldier', -2, 16], ['soldier', 0, 16], ['soldier', 2, 16], ['buggy', 6, 22]]},
-        ai: {credits: 3500, income: 14, units: ['soldier', 'buggy', 'tankLight', 'tank', 'tankDestroyer', 'tankHeavy'], guards: 5, waveStart: 170, interval: 105, size: 4,
-            waves: [WAVE.infantry, WAVE.armour, WAVE.mixed, WAVE.heavy, WAVE.infantry, WAVE.heavy]},
+        ai: {credits: 3500, income: 14, units: ['soldier', 'buggy', 'tankLight', 'tank', 'tankDestroyer', 'tankHeavy', 'skitter', 'brute', 'colossus'], guards: 5, waveStart: 170, interval: 105, size: 4,
+            waves: [WAVE.skitters, WAVE.armour, WAVE.brutes, WAVE.heavy, WAVE.colossus, WAVE.heavy, WAVE.brutes]},
         objectives: [
             {type: 'build', role: 'refinery', count: 2, text: 'Build a second Refinery'},
             {type: 'destroy', text: 'Destroy every Swarm structure'},
@@ -115,7 +118,7 @@ export const LEVELS = [
     },
     {
         id: 5, name: 'TITANFALL', par: 22 * 60,
-        brief: `The Swarm is walking <b>Titans</b> out of its factory. This is the last battle for Kessar.<br>
+        brief: `The Swarm is walking <b>Titans</b> out of its factory, and a <b>Colossus</b> guards its gate. This is the last battle for Kessar.<br>
             Research our own <b>Titan Walkers</b>, break the waves and <b>raze the Swarm base</b>.`,
         tip: 'Titans beat everything one on one. Massed Railgun Tanks beat Titans.',
         credits: 6000,
@@ -123,9 +126,9 @@ export const LEVELS = [
         player: {buildings: [P_HQ, P_REACTOR, P_REFINERY, P_BARRACKS, P_FACTORY, P_RADAR], harvesters: 2,
             units: [['soldier', 2, -1], ['soldier', 3.4, -1], ['soldier', 4.8, -1], ['tank', 2, -8], ['tank', 6.5, -6], ['tankDestroyer', 10, -9], ['tankHeavy', -3, -9]]},
         enemy: {buildings: [E_HQ, E_FACTORY, E_BARRACKS, E_REACTOR, E_REACTOR2, E_REACTOR3, ...E_TURRETS, ...E_TURRETS_OUT, ...E_TURRETS_REAR],
-            units: [['mech', 0, 20], ['tank', -4, 18], ['tank', 4, 19], ['tankHeavy', 0, 24], ['soldier', -2, 16], ['soldier', 0, 16], ['soldier', 2, 16], ['buggy', 6, 22]]},
-        ai: {credits: 4500, income: 17, units: ['soldier', 'buggy', 'tankLight', 'tank', 'tankDestroyer', 'tankHeavy', 'mech'], guards: 6, waveStart: 160, interval: 100, size: 4,
-            waves: [WAVE.mixed, WAVE.heavy, WAVE.titans, WAVE.infantry, WAVE.titans, WAVE.heavy]},
+            units: [['colossus', 0, 21], ['mech', -6, 20], ['tank', -4, 16], ['tank', 4, 17], ['brute', 6, 19], ['soldier', -2, 14], ['soldier', 0, 14], ['soldier', 2, 14], ['buggy', 8, 22]]},
+        ai: {credits: 4500, income: 17, units: ['soldier', 'buggy', 'tankLight', 'tank', 'tankDestroyer', 'tankHeavy', 'mech', 'skitter', 'brute', 'colossus'], guards: 6, waveStart: 160, interval: 100, size: 4,
+            waves: [WAVE.brutes, WAVE.heavy, WAVE.colossus, WAVE.skitters, WAVE.titans, WAVE.colossus]},
         objectives: [
             {type: 'build', role: 'lab', text: 'Build a Research Lab'},
             {type: 'survive', waves: 3, text: 'Break the attack waves'},

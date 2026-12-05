@@ -1,6 +1,6 @@
 {
   "name": "ironfront",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "IRONFRONT - a real-time strategy game in the browser (three.js, no build step)",
   "license": "MIT",
   "private": true,

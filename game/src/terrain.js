@@ -119,7 +119,7 @@ export const slopeAt = (x, z) => 1 - normalAt(x, z).y;
 // the moon's ground: grey-violet regolith, rust-red dust, pale paved tracks, dark glassy banks, flux-stained fields
 const C = {
     grassA: new THREE.Color(0x77707a), grassB: new THREE.Color(0x5f5966), grassDry: new THREE.Color(0x8d7a6c),
-    dirt: new THREE.Color(0x8e5a42), road: new THREE.Color(0xa7a6a0), sand: new THREE.Color(0x4c4a58),
+    dirt: new THREE.Color(0x8e5a42), road: new THREE.Color(0x8b8792), sand: new THREE.Color(0x4c4a58),
     mud: new THREE.Color(0x2d2b38), rock: new THREE.Color(0x6e6870), ore: new THREE.Color(0x3f7a80),
 };
 const _c = new THREE.Color();

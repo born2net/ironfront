@@ -8,7 +8,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {MAP, HALF, WATER, ORE, ORE_HOME, ORES, DEPOT, START, ENEMY, riverX, roadDist, heightAt, normalAt, slopeAt, colorAt, fbm, rand, buildTerrain, buildWater} from './terrain.js';
 import {Grid} from './grid.js';
 import {FX} from './fx.js';
-import {sfx, unlockAudio} from './sound.js';
+import {sfx, music, unlockAudio, setMuted, isMuted} from './sound.js';
 import {Unit, Prop} from './units.js';
 import {Shroud} from './shroud.js';
 import {Game, BUILD, POWER, byKey, isStructure, NAMES, clock} from './game.js';
@@ -92,7 +92,7 @@ const shroud = new Shroud(MAP);
 if (new URLSearchParams(location.search).has('reveal')) shroud.revealAll();   // ?reveal: the whole map open (testing)
 const timers = [];
 const world = {
-    scene, camera, grid, heightAt, normalAt, fx, sfx, units: [], props: [], corpses: [], ores: [], shroud, game: null, note: () => {},
+    scene, camera, grid, heightAt, normalAt, fx, sfx, music, units: [], props: [], corpses: [], ores: [], shroud, game: null, note: () => {},
     later(delay, fn) { timers.push({t: delay, fn}); },
     volumeAt(p) { return Math.max(0.12, 1 - Math.hypot(p.x - cam.x, p.z - cam.z) / 70); },
 };
@@ -114,8 +114,8 @@ const MODELS = {
     ore1: 'Resource_Gold_1.glb', ore2: 'Resource_Gold_2.glb', barrel: 'Barrel.glb', crates: 'Crate_Stack1.glb',
     tower: 'Enemy_HQ.glb', gunTurret: 'Turret_Cannon.glb', pulseTurret: 'Turret_Pulse.glb',
     harvester: 'Harvester.glb', command: 'Command_Center.glb', factory: 'Factory.glb', barracks: 'Barracks.glb', refinery: 'Refinery.glb',
-    dome: 'Power_Dome.glb', radarDish: 'Radar.glb', storage: 'Storage_Tank.glb',
-    tankDestroyer: 'Tank_Assault.glb', buggy: 'Recon_Buggy.glb', mech: 'Mech.glb',
+    dome: 'Power_Dome.glb', radarDish: 'Radar.glb',
+    tankDestroyer: 'Tank_Assault.glb', buggy: 'Recon_Buggy.glb', mech: 'Mech.glb', brute: 'Swarm_Brute.glb',
 };
 
 /** scale a model to a size, stand it on y = 0, centre it on x/z; returns a group holding it */
@@ -250,10 +250,10 @@ function unitDefs(gl) {
     };
     const dTpl = {player: normalize(gl.droid.scene, 1.5, 'height'), enemy: normalize(gl.droidSwarm.scene, 1.5, 'height')};
     defs.soldier = {kind: 'soldier', name: L('soldier'), hp: 70, sight: 10, radius: 0.45, speed: 2.8, turn: 10, range: 8, reload: 0.9, damage: 4, size: 1.7, muzzle: 0.5, muzzleY: 0.6,
-        anims: {idle: 'Idle', run: 'Run', shoot: 'Shoot', death: 'Death'}, runScale: 1.0,
+        anims: {idle: 'Idle', run: 'Run', shoot: 'Shoot', death: 'Death'}, runScale: 1.0, jitter: 0.12,
         build: (team) => {
             const enemy = team === 'enemy';
-            const {pivot, mixer, actions} = animated(enemy ? gl.droidSwarm : gl.droid, dTpl[enemy ? 'enemy' : 'player'], team, 0.3, ['Idle', 'Run', 'Shoot', 'Death']);
+            const {pivot, mixer, actions} = animated(enemy ? gl.droidSwarm : gl.droid, dTpl[enemy ? 'enemy' : 'player'], team, enemy ? 0.6 : 0.3, ['Idle', 'Run', 'Shoot', 'Death']);
             return {object: pivot, mixer, actions, turret: null, height: 1.5};
         }};
 
@@ -278,6 +278,28 @@ function unitDefs(gl) {
             const {pivot, mixer, actions} = animated(gl.mech, mTpl, team, 0.5, ['Idle', 'Run', 'Shoot', 'Death']);
             return {object: pivot, mixer, actions, turret: null, height: 3.6};
         }};
+
+    // ---- the Swarm's own robots, small to huge ----
+    const robot = (src, height, tint, names, anims) => {
+        const tpl = normalize(SkeletonUtils.clone(src.scene), height, 'height');
+        return (team) => {
+            const {pivot, mixer, actions} = animated(src, tpl, team, tint, names);
+            return {object: pivot, mixer, actions, turret: null, height};
+        };
+    };
+    // the skitter: knee-high, very fast, runs at you and blows itself up (built in packs of three)
+    defs.skitter = {kind: 'soldier', weapon: 'blast', name: L('skitter'), hp: 35, sight: 10, radius: 0.32, speed: 5.6, turn: 14, range: 0.6, reload: 0.3, damage: 75, size: 1.0,
+        anims: {idle: 'Idle', run: 'Run', shoot: 'Run', death: 'Death'}, runScale: 1.9, jitter: 0.15,
+        build: robot(gl.droidSwarm, 0.8, 0.75, ['Idle', 'Run', 'Death'])};
+    // the brute: a hulking brawler that punches tanks apart; it splits into two skitters when it falls
+    defs.brute = {kind: 'brute', armour: 'light', weapon: 'punch', name: L('brute'), hp: 520, sight: 11, radius: 1.0, speed: 3.3, turn: 4, range: 1.6, reload: 1.15, damage: 62, size: 3.2,
+        anims: {idle: 'Idle', run: 'Run', shoot: 'Punch', death: 'Death'}, runScale: 0.9, jitter: 0.1, split: ['skitter', 'skitter'], stomp: 0.35,
+        build: robot(gl.brute, 2.7, 0.85, ['Idle', 'Run', 'Punch', 'Death'])};
+    // the colossus: the Swarm's war giant, twice a Titan's height, with a plasma barrage that shakes the ground
+    defs.colossus = {kind: 'colossus', name: L('colossus'), hp: 2600, sight: 17, radius: 2.4, speed: 1.9, turn: 1.1, range: 13, reload: 2.4, damage: 105, burst: 2, muzzle: 2.6, muzzleY: 0.78, size: 8,
+        anims: {idle: 'Idle', run: 'Walk', shoot: 'Shoot', death: 'Death'}, runScale: 0.75, splash: 2.2, stomp: 1, boss: true,
+        build: robot(gl.mech, 7.4, 0.8, ['Idle', 'Walk', 'Shoot', 'Death'])};
+    defs.mech.stomp = 0.5;
 
     // the harvester: a big-wheeled rover that mines flux (no gun); turned so its long side runs along z
     const hTpl = normalize(gl.harvester.scene, 3.8, 'length');
@@ -373,7 +395,6 @@ function dressMap(gl) {
         tower: tpl('tower', 8.5, 'length'), gunTurret: tpl('gunTurret', 2.8, 'length'), pulseTurret: tpl('pulseTurret', 2.8, 'length'),
         command: tpl('command', 10, 'length'), factory: tpl('factory', 9.5, 'length'), barracks: tpl('barracks', 7.5, 'length'),
         refinery: tpl('refinery', 6.5, 'length'), dome: tpl('dome', 7.5, 'length'), radarDish: tpl('radarDish', 3.6, 'length'),
-        storage: tpl('storage', 3.2, 'length'),
     };
     const place = (t, x, z, scale = 1, sink = 0) => {
         const o = t.clone();
@@ -556,7 +577,7 @@ function setSelection(list, sound = true) {
     for (const u of selection) u.setSelected(false);
     selection = [...new Set(list)];
     for (const u of selection) u.setSelected(true);
-    if (sound && selection.length) sfx.select();
+    if (sound && selection.length) { sfx.select(); sfx.ack(selection[0].kind); }
     showSelection();
 }
 
@@ -583,6 +604,7 @@ function orderMove(x, z) {
     }
     fx.marker(new THREE.Vector3(x, 0, z));
     sfx.move();
+    sfx.ack(units[0].kind, true);
 }
 function orderAttack(prop) {
     const armed = selection.filter((u) => u.def.range);
@@ -590,6 +612,7 @@ function orderAttack(prop) {
     for (const u of armed) u.attackTarget(prop);
     fx.marker(prop.pos, 0xff4a3a);
     sfx.attack();
+    sfx.ack(armed[0].kind, true);
 }
 
 // ---------------- placing a structure ----------------
@@ -782,12 +805,13 @@ const keys = new Set();
 let lastGroupKey = {n: null, t: 0};
 window.addEventListener('keydown', (e) => {
     keys.add(e.key.toLowerCase());
+    if (e.key === 'm' || e.key === 'M') { unlockAudio(); setMuted(!isMuted()); showMute(); flashNote(isMuted() ? 'Sound off (M)' : 'Sound on (M)'); }
     if (!running()) return;
     if (e.key === 'Escape') { if (placing) cancelPlacing(); else setSelection([], false); }
     if (e.key === 'Home') { cam.yaw = 0; cam.pitch = PITCH0; }   // back to the classic view
     if (e.key.toLowerCase() === 'x' && !e.ctrlKey) { for (const u of selection) u.stop(); }
     if (e.key === 'p' || e.key === 'P') { paused = !paused; $('paused').style.display = paused ? 'flex' : 'none'; }
-    if (e.key === 'Tab') { e.preventDefault(); showTab(tab === 's' ? 'u' : 's'); }
+    if (e.key === 'Tab') { e.preventDefault(); showTab(tab === 's' ? 'u' : 's'); sfx.tab(); }
     if (/^[1-9]$/.test(e.key)) {
         if (e.ctrlKey) { e.preventDefault(); groups[e.key] = [...selection]; flashNote(`Team ${e.key} set`); }
         else if (groups[e.key]) {
@@ -957,7 +981,7 @@ function flashNote(text, seconds = 1.6) {
 }
 
 // ---------------- build panel: structures and forces ----------------
-let game = null, level = null, started = false, paused = false;
+let game = null, level = null, started = false, paused = false, alarmT = 0;
 const running = () => started && game && !game.over;
 const buttons = {};
 let tab = 's';
@@ -967,7 +991,13 @@ function showTab(t) {
     $('build-u').style.display = t === 'u' ? '' : 'none';
     for (const b of document.querySelectorAll('.tab')) b.classList.toggle('on', b.dataset.tab === t);
 }
-for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => showTab(b.dataset.tab));
+for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => { showTab(b.dataset.tab); sfx.tab(); });
+const showMute = () => { $('mute').textContent = isMuted() ? '🔇' : '🔊'; $('mute').title = isMuted() ? 'Sound off (M)' : 'Sound on (M)'; };
+$('mute').addEventListener('click', () => { unlockAudio(); setMuted(!isMuted()); showMute(); });
+showMute();
+// every button in the menus answers with a small click
+document.addEventListener('mouseover', (e) => { if (e.target.closest?.('button')) sfx.hover(); });
+document.addEventListener('click', (e) => { if (e.target.closest?.('.go, .mission, .link')) sfx.click(); });
 
 function buildPanel() {
     for (const b of BUILD) {
@@ -1018,8 +1048,9 @@ function updatePanel() {
     const f = pw.made ? Math.min(1, pw.used / pw.made) : 1;
     $('pfill').style.width = `${Math.round(f * 100)}%`;
     $('power').classList.toggle('low', pw.low);
-    $('ptext').textContent = pw.low ? `LOW POWER ${pw.used} / ${pw.made}` : `POWER ${pw.used} / ${pw.made}`;
-    if (pw.low && !wasLow) { flashNote('LOW POWER: build a Reactor', 3); sfx.powerDown(); }
+    $('ptext').textContent = `${pw.low ? 'LOW POWER' : 'POWER'} · using ${pw.used} of ${pw.made}`;
+    if (pw.low && !wasLow) { flashNote('LOW POWER: build a Reactor', 3); sfx.powerDown(); sfx.say('Low power', 'lowpower', 15); }
+    if (!pw.low && wasLow) { sfx.powerUp(); sfx.say('Power restored', 'power', 10); }
     wasLow = pw.low;
     // intel
     const it = game.intel();
@@ -1027,8 +1058,12 @@ function updatePanel() {
         : it.known ? `NEXT WAVE <b>${it.type.toUpperCase()}</b> in ${clock(it.in)}` : `next Swarm wave in ${clock(it.in)}`;
     $('intel').classList.toggle('hot', it.known);
 }
+let objShown = 0;
 function showObjectives(shown) {
-    $('objlist').innerHTML = shown.map((o) => `<li class="${o.done ? 'done' : ''}"><span class="box">${o.done ? '✔' : ''}</span>${o.text}${o.note && !o.done ? ` <em>${o.note}</em>` : ''}</li>`).join('');
+    $('objectives').style.display = 'block';
+    // only a newly shown objective slides in
+    $('objlist').innerHTML = shown.map((o, i) => `<li class="${o.done ? 'done' : ''}${i >= objShown ? ' fresh' : ''}"><span class="box">${o.done ? '✔' : ''}</span>${o.text}${o.note && !o.done ? ` <em>${o.note}</em>` : ''}</li>`).join('');
+    objShown = shown.length;
 }
 
 // ---------------- missions: the menu, the briefing, the start ----------------
@@ -1083,12 +1118,13 @@ function beginMission(L) {
         structure: makeStructure,
     }, {
         credits: (n, gained) => {
-            $('credits').textContent = `◆ ${Math.floor(n).toLocaleString('en-US')}`;
-            if (gained) { $('credits').classList.remove('gain'); void $('credits').offsetWidth; $('credits').classList.add('gain'); sfx.select(); }
+            $('cr').textContent = `◆ ${Math.floor(n).toLocaleString('en-US')}`;
+            if (gained) { $('credits').classList.remove('gain'); void $('credits').offsetWidth; $('credits').classList.add('gain'); sfx.credits(); }
         },
         ready: (key) => {
             flashNote(`${byKey[key].label} ready: click its button to place it`, 3.5);
             sfx.ready();
+            sfx.say('Construction complete', 'built', 3);
             if (tab !== 's') $('tab-s').classList.add('alert');
             updatePanel();
         },
@@ -1114,7 +1150,15 @@ function beginMission(L) {
     $('loading').classList.add('done');
     setTimeout(() => $('loading').remove(), 900);
     flashNote(`Mission ${L.id}: ${L.name}`, 2.5);
-    sfx.alert();
+    sfx.missionStart();
+    setTimeout(() => sfx.say(`Mission ${L.id}. ${L.name.toLowerCase()}.`, 'start'), 900);
+    // alarms: the base or units out of sight under attack
+    world.onHit = (t, from) => {
+        if (t.team !== 'player') return;
+        if (t.building) {
+            if (!alarmT) { alarmT = 25; sfx.siren(); sfx.say('Our base is under attack', 'base', 25); flashNote(`${t.name} under attack!`, 2.5); }
+        } else if (!onScreen(t.pos)) sfx.say('Our units are under attack', 'units', 30);
+    };
 }
 function reveal() {
     for (const u of world.units) if (u.team === 'player') shroud.reveal(u.pos.x, u.pos.z, u.def.sight);
@@ -1154,6 +1198,7 @@ async function start() {
             if (selection.some((u) => u.dead)) setSelection(selection.filter((u) => !u.dead), false);
             if ((revealT -= dt) <= 0) { revealT = 0.2; reveal(); }
             if ((panelT -= dt) <= 0) { panelT = 0.1; updatePanel(); }
+            if (alarmT > 0) alarmT = Math.max(0, alarmT - dt);
         }
         fx.update(dt, camera);
         water.material.uniforms.uTime.value = t;
@@ -1186,7 +1231,7 @@ function endScreen(won, st) {
     $('next').onclick = () => go(next.id);
     $('retry').onclick = () => go(level.id);
     $('tomenu').onclick = () => go(0);
-    setTimeout(() => { $('end').style.display = 'flex'; (won ? sfx.victory : sfx.defeat)(); }, 2500);
+    setTimeout(() => { $('end').style.display = 'flex'; (won ? sfx.victory : sfx.defeat)(); sfx.say(won ? 'Mission accomplished' : 'Mission failed', 'end'); }, 2500);
 }
 
 start().catch((e) => {

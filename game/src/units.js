@@ -14,6 +14,8 @@ export const wrap = (a) => {
 };
 /** two things on different teams (barrels and crates have none, so nobody fights them unless told to) */
 export const hostile = (a, b) => !!(a && b && a.team && b.team && a.team !== b.team);
+/** tell the world something of a team was hit by the other side (for alarms) */
+const w_hit = (t, from) => { if (from && t.world.onHit && hostile(t, from)) t.world.onHit(t, from); return false; };
 const barColor = (f) => (f > 0.5 ? 0x39e639 : f > 0.25 ? 0xffd23a : 0xff3b30);
 const HARVEST_LOAD = 500;   // flux a harvester carries per trip
 /** the colour of a team's lasers and plasma */
@@ -118,6 +120,12 @@ export class Unit {
         this.htimer = 0;
         this.oreT = null;
         this.manual = false;
+        if (def.jitter && team === 'enemy') {   // Swarm robots come off the line in slightly different sizes
+            const k = 1 + (Math.random() * 2 - 1) * def.jitter;
+            this.obj.scale.multiplyScalar(k);
+            this.height *= k;
+        }
+        this.stepT = 0;
         this.obj.position.copy(this.pos);
         world.scene.add(this.obj);
         if (world.shroud) world.shroud.patchObject(this.obj);
@@ -173,6 +181,7 @@ export class Unit {
     damage(n, from = null) {
         if (this.dead) return;
         this.hp -= n * vs(from, this);
+        w_hit(this, from);
         if (this.hp <= 0) { this.hp = 0; this.die(); return; }
         // shot at while standing about: shoot back
         if (from && !from.dead && from.pos && hostile(this, from) && this.def.range && !this.attack && !this.path.length) this.attackTarget(from, true);
@@ -185,12 +194,28 @@ export class Unit {
         if (i >= 0) w.units.splice(i, 1);
         this.selected = false;
         w.scene.remove(this.bracket, this.bar.group);
+        const vol = w.volumeAt(this.pos);
         if (this.vehicle) {
-            w.fx.explosion(this.pos.clone().setY(this.pos.y + 0.6), this.walker ? 1.3 : 1.0);
-            w.sfx.explosion(1, w.volumeAt(this.pos));
-            w.fx.shake = Math.max(w.fx.shake, 0.35 * w.volumeAt(this.pos));
+            const big = this.def.boss ? 2.6 : this.walker ? 1.3 : 1.0;
+            w.fx.explosion(this.pos.clone().setY(this.pos.y + 0.6 * big), big);
+            w.sfx.explosion(this.def.boss ? 2.4 : 1, vol);
+            w.fx.shake = Math.max(w.fx.shake, (this.def.boss ? 1.6 : 0.35) * vol);
             burn(this.obj, w.shroud);
-            this.wreckT = 12;
+            this.wreckT = this.def.boss ? 20 : 12;
+            if (this.walker) w.sfx.robotDeath(vol, true);
+        } else w.sfx.robotDeath(vol, false);
+        // a brute breaks open and its skitters keep coming
+        if (this.def.split && w.game && !this.blasted) {
+            const goal = this.attack && !this.attack.dead ? this.attack.pos : this.amove ? {x: this.amove[0], z: this.amove[1]} : null;
+            this.def.split.forEach((key, n) => {
+                const a = n * Math.PI + Math.random();
+                const x = this.pos.x + Math.cos(a) * 1.2, z = this.pos.z + Math.sin(a) * 1.2;
+                w.later(0.25, () => {
+                    const u = w.game.make.unit(this.team, key, {exit: {x, z}, rally: {x, z: z + 1}});
+                    if (goal) u.attackMove(goal.x, goal.z);
+                    w.fx.sparks(u.pos.clone().setY(u.pos.y + 0.5), 0xff7a40);
+                });
+            });
         }
         if (this.walker) {   // the death clip, held on its last frame
             const a = this.actions[this.def.anims.death];
@@ -375,6 +400,34 @@ export class Unit {
         }
         const dir = _v.set(Math.sin(this.aimDir()), 0, Math.cos(this.aimDir()));
         const vol = w.volumeAt(this.pos);
+        if (w.music && vol > 0.3) w.music.battle(0.025 * vol);
+        if (this.weapon === 'blast') {
+            // a skitter: one bright blast where it stands, hurting everything of the other side close by
+            const at = this.pos.clone().setY(this.pos.y + 0.4);
+            w.fx.explosion(at, 0.9);
+            w.sfx.explosion(0.9, vol);
+            w.fx.shake = Math.max(w.fx.shake, 0.3 * vol);
+            for (const t of [...w.units, ...w.props]) {
+                if (t.dead || !hostile(this, t)) continue;
+                const dd = Math.hypot(t.pos.x - this.pos.x, t.pos.z - this.pos.z) - t.radius;
+                if (dd < 2.8) t.damage(d.damage * (1 - Math.max(0, dd) / 4), this);
+            }
+            this.blasted = true;
+            this.die();
+            this.obj.visible = false;
+            return;
+        }
+        if (this.weapon === 'punch') {
+            // a brute's fist: no shot, just a heavy blow and sparks
+            const at = new THREE.Vector3(tx, w.heightAt(tx, tz) + Math.min(1.2, target.aimY), tz);
+            w.fx.impact(at);
+            w.fx.sparks(at, 0xffb060);
+            w.sfx.punch(vol);
+            w.fx.shake = Math.max(w.fx.shake, 0.12 * vol);
+            if (!target.dead) target.damage(d.damage, this);
+            this.cool = d.reload;
+            return;
+        }
         if (this.weapon === 'ap') {
             // the railgun: an instant beam, armour piercing, no blast
             const muzzle = this.pos.clone().addScaledVector(dir, d.muzzle).add(new THREE.Vector3(0, this.height * (d.muzzleY ?? 0.62), 0));
@@ -391,13 +444,16 @@ export class Unit {
             w.fx.muzzle(muzzle, dir.clone(), true, color);
             w.sfx.plasma(vol);
             this.recoil = 1;
+            const big = d.splash || 1;
             w.fx.shell(muzzle, aimAt, 42, (at) => {
-                w.fx.explosion(at, 0.45);
-                w.sfx.explosion(0.5, w.volumeAt(at) * 0.6);
+                w.fx.explosion(at, 0.45 * big);
+                w.sfx.explosion(0.5 * big, w.volumeAt(at) * 0.6);
                 if (!target.dead) target.damage(d.damage, this);
-                splash(w, at, this, target, d.damage * 0.4);
+                splash(w, at, this, target, d.damage * 0.4, 1.6 * big);
             }, color);
-            this.cool = d.reload;
+            // a barrage: a few shells in quick succession, then the long reload
+            this.burst++;
+            if (d.burst && this.burst < d.burst) this.cool = 0.35; else { this.burst = 0; this.cool = d.reload; }
         } else {
             // pulse rifles and rover lasers fire bursts of bolts
             const mg = this.weapon === 'mg';
@@ -453,6 +509,8 @@ export class Unit {
                 const p = o.pos.clone();
                 p.y += 0.3;
                 w.fx.dust(p, 0.6);
+                w.fx.sparks(p, 0x7ff2ff);
+                w.sfx.harvest(w.volumeAt(this.pos) * 0.7);
             }
             if (this.htimer >= 0.8) {
                 this.htimer = 0;
@@ -521,6 +579,14 @@ export class Unit {
             this.play(firing ? a.shoot : this.speed > 0.3 ? a.run : a.idle);
             const run = this.actions[a.run];
             if (this.current === a.run && run) run.timeScale = Math.max(0.5, this.speed / this.def.speed) * (this.def.runScale ?? 1.1);
+            // heavy walkers shake the ground with every step
+            if (this.def.stomp && this.speed > 0.3 && (this.stepT -= dt * this.speed) <= 0) {
+                this.stepT = this.radius * 1.6;
+                const vol = w.volumeAt(this.pos);
+                w.sfx.stomp(this.def.stomp, vol);
+                w.fx.dust(this.pos.clone().setY(this.pos.y + 0.1), 0.5 + this.def.stomp);
+                if (this.def.stomp >= 1) w.fx.shake = Math.max(w.fx.shake, 0.25 * vol);
+            }
         } else if (this.vehicle) {
             const moving = this.speed > 0.1;
             const name = moving ? 'Forward' : turning > 0 ? 'Left' : turning < 0 ? 'Right' : null;
@@ -545,7 +611,9 @@ export const VS = {
     cannon: {infantry: 0.6, light: 1, heavy: 1, building: 1},
     ap:     {infantry: 0.25, light: 1.4, heavy: 1.9, building: 0.7},   // tank destroyer
     rifle:  {infantry: 1, light: 0.5, heavy: 0.25, building: 0.35},
-    mg:     {infantry: 2.2, light: 0.9, heavy: 0.3, building: 0.4},    // recon buggy
+    mg:     {infantry: 2.2, light: 0.9, heavy: 0.3, building: 0.4},    // scout rover
+    blast:  {infantry: 1, light: 1, heavy: 0.8, building: 0.7},        // skitter
+    punch:  {infantry: 0.7, light: 1.2, heavy: 1.1, building: 1.2},    // brute
 };
 export function armourOf(t) {
     if (t.building || !t.def) return 'building';
@@ -557,10 +625,10 @@ function vs(from, target) {
 }
 
 /** a shell's blast also hurts enemies of the shooter standing close to where it lands */
-function splash(w, at, shooter, direct, amount) {
+function splash(w, at, shooter, direct, amount, reach = 1.6) {
     for (const u of [...w.units]) {
         if (u === direct || u.dead || !hostile(shooter, u)) continue;
-        if (Math.hypot(u.pos.x - at.x, u.pos.z - at.z) < 1.6 + u.radius * 0.5) u.damage(amount, shooter);
+        if (Math.hypot(u.pos.x - at.x, u.pos.z - at.z) < reach + u.radius * 0.5) u.damage(amount, shooter);
     }
 }
 
@@ -612,6 +680,7 @@ export class Prop {
         if (this.dead) return;
         this.hp -= n * vs(from, this);
         this.hitT = 0.12;
+        w_hit(this, from);
         if (this.hp <= 0) { this.hp = 0; this.destroy(); }
     }
     destroy() {
@@ -655,7 +724,9 @@ export class Prop {
             this.collapse = 0;
             burn(this.obj, w.shroud);
             this.chain(r + 3);
-            if (w.note && (!w.shroud || w.shroud.seen(this.pos.x, this.pos.z))) w.note(`${this.team === 'player' ? 'Our' : 'Enemy'} ${this.name.toLowerCase()} destroyed`);
+            if (w.note && (!w.shroud || w.shroud.seen(this.pos.x, this.pos.z))) w.note(`${this.team === 'player' ? 'Our' : 'Swarm'} ${this.name.toLowerCase()} destroyed`);
+            if (this.team === 'player') w.sfx.say('Structure lost', 'lost', 6);
+            else if (this.team === 'enemy') w.sfx.say(this.role === 'reactor' ? 'Swarm reactor destroyed' : 'Swarm structure destroyed', 'razed', 5);
         });
     }
     smoke(heavy) {   // a damaged building smokes, and burns when badly hit
@@ -730,6 +801,7 @@ export class Prop {
             const e = 1 - Math.pow(1 - this.rise, 3);
             this.obj.position.set(this.pos.x, this.pos.y - this.height * (1 - e), this.pos.z);
             if (Math.random() < dt * 30) {
+                w.sfx.weld(w.volumeAt(this.pos) * 0.8);
                 const a = Math.random() * Math.PI * 2;
                 w.fx.sparks(this.pos.clone().add(new THREE.Vector3(Math.cos(a) * this.radius, this.height * e * Math.random(), Math.sin(a) * this.radius)));
             }

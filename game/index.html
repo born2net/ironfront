@@ -20,72 +20,130 @@
     canvas[data-cursor="no"] { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><g stroke="%23ff3b30" stroke-width="3" fill="none"><circle cx="16" cy="16" r="11"/><path d="M8 8l16 16"/></g></svg>') 16 16, not-allowed; }
 
     /* the side panel */
-    #side { width: 236px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 10px; box-sizing: border-box;
-        background: linear-gradient(180deg, #2b2f2c, #1a1d1b); border-left: 2px solid #4a514b; box-shadow: inset 1px 0 0 #000; color: #cfe8c4; }
-    .brand { text-align: center; padding: 6px 0 8px; border-bottom: 1px solid #3c423d; }
-    .brand h1 { margin: 0; font-size: 22px; letter-spacing: 6px; color: #e8d9a0; text-shadow: 0 2px 0 #000, 0 0 12px rgba(232,200,100,0.25); font-weight: 800; }
-    .brand small { display: block; font-size: 10px; letter-spacing: 3px; color: #7f8f7a; margin-top: 2px; }
-    .ver { font: 11px Consolas, monospace; color: #6f7f6a; letter-spacing: 1px; }
+    #side { width: 236px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px; box-sizing: border-box; overflow-y: auto;
+        background: linear-gradient(180deg, #232a36, #141922); border-left: 2px solid #3d4a5e; box-shadow: inset 1px 0 0 #000; color: #c8dcf0; }
+    .brand { text-align: center; padding: 4px 0 6px; border-bottom: 1px solid #34404f; }
+    .brand h1 { margin: 0; font-size: 22px; letter-spacing: 6px; color: #9fe8ff; text-shadow: 0 2px 0 #000, 0 0 14px rgba(110,220,255,0.35); font-weight: 800; }
+    .brand small { display: block; font-size: 9.5px; letter-spacing: 2px; color: #7088a0; margin-top: 2px; }
+    .ver { font: 11px Consolas, monospace; color: #6a7f94; letter-spacing: 1px; }
+    #credits { position: relative; }
+    #mute { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: 0; cursor: pointer; font-size: 14px; opacity: 0.7; padding: 2px; }
+    #mute:hover { opacity: 1; }
     #loading .ver { position: absolute; bottom: 14px; right: 18px; }
-    .frame { background: #0e100f; border: 2px solid #050605; outline: 1px solid #586058; padding: 4px; }
-    .label { font-size: 10px; letter-spacing: 3px; color: #8fa889; margin-bottom: 4px; }
+    .frame { background: #0b0e14; border: 2px solid #05070a; outline: 1px solid #4a5a70; padding: 4px; }
+    .label { font-size: 10px; letter-spacing: 3px; color: #7f9cb8; margin-bottom: 4px; }
     #radar { width: 200px; height: 200px; display: block; image-rendering: pixelated; cursor: crosshair; }
     #selinfo { min-height: 64px; font-size: 13px; }
     #selinfo .row { display: flex; align-items: center; gap: 8px; padding: 3px 2px; }
     #selinfo .row b { margin-left: auto; color: #fff; }
-    #selinfo .muted { color: #6f7d6b; font-size: 12px; padding: 4px 2px; }
-    .icon { width: 12px; height: 12px; display: inline-block; background: #4cff4c; box-shadow: 0 0 6px rgba(76,255,76,0.6); }
+    #selinfo .muted { color: #6a7a8c; font-size: 12px; padding: 4px 2px; }
+    .icon { width: 12px; height: 12px; display: inline-block; background: #5ce8ff; box-shadow: 0 0 6px rgba(92,232,255,0.6); }
     .icon.inf { width: 7px; height: 7px; margin: 0 2.5px; border-radius: 50%; }
-    #help { font-size: 11.5px; line-height: 1.65; color: #a9b9a3; }
-    #help kbd { background: #343a35; border: 1px solid #4b534c; border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 10.5px; color: #e6f0e2; font-family: inherit; }
-    #note { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); color: #e8d9a0; font-size: 14px; letter-spacing: 2px;
-        background: rgba(0,0,0,0.55); padding: 6px 14px; border: 1px solid #5a5a40; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+    #help { font-size: 11px; line-height: 1.6; color: #9fb2c6; }
+    #help kbd { background: #2c3644; border: 1px solid #485870; border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 10px; color: #e2ecf8; font-family: inherit; }
+    #note { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); color: #bff0ff; font-size: 14px; letter-spacing: 2px; white-space: nowrap;
+        background: rgba(4,10,20,0.7); padding: 6px 14px; border: 1px solid #3a6a8a; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 
-    #loading { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-        background: radial-gradient(ellipse at center, #1d2420, #070807); color: #e8d9a0; transition: opacity 0.8s; }
+    /* the mission objectives, top left over the map */
+    #objectives { position: absolute; top: 12px; left: 12px; max-width: 340px; padding: 8px 12px 8px; background: rgba(4,10,20,0.68); border: 1px solid #2f4a64;
+        border-left: 3px solid #5ce8ff; color: #c8dcf0; font-size: 12.5px; pointer-events: none; display: none; }
+    #objectives h3 { margin: 0 0 5px; font-size: 10.5px; letter-spacing: 3px; color: #7fd8f5; font-weight: 600; }
+    #objlist { list-style: none; margin: 0; padding: 0; }
+    #objlist li { display: flex; align-items: baseline; gap: 7px; padding: 2px 0; }
+    #objlist li.fresh { animation: objin 0.8s; }
+    #objlist li em { margin-left: auto; padding-left: 10px; font-style: normal; color: #f4d36b; font-family: Consolas, monospace; font-size: 11.5px; white-space: nowrap; }
+    #objlist li.done { color: #6f8aa0; text-decoration: line-through; }
+    #objlist .box { flex: none; width: 11px; height: 11px; border: 1px solid #7fd8f5; font-size: 10px; line-height: 11px; text-align: center; color: #5cff9a; text-decoration: none; }
+    #objlist li.done .box { border-color: #5cff9a; }
+    @keyframes objin { from { opacity: 0; transform: translateX(-12px); background: rgba(92,232,255,0.25); } to { opacity: 1; transform: none; } }
+
+    #loading { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+        background: radial-gradient(ellipse at 50% 120%, #2a3a5a 0%, #0e1422 45%, #04060b 100%); color: #9fe8ff; transition: opacity 0.8s; }
+    #loading::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.8;
+        background-image: radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 78% 12%, #cfe, transparent), radial-gradient(1.5px 1.5px at 33% 72%, #fff, transparent),
+            radial-gradient(1px 1px at 62% 44%, #dff, transparent), radial-gradient(1px 1px at 88% 66%, #fff, transparent), radial-gradient(1.5px 1.5px at 22% 48%, #bdf, transparent),
+            radial-gradient(1px 1px at 50% 8%, #fff, transparent), radial-gradient(1px 1px at 92% 32%, #fff, transparent), radial-gradient(1px 1px at 6% 86%, #fff, transparent),
+            radial-gradient(1px 1px at 70% 86%, #cff, transparent), radial-gradient(1px 1px at 42% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 84% 90%, #fff, transparent); }
+    #loading > * { position: relative; }
     #loading.done { opacity: 0; pointer-events: none; }
-    #loading h1 { margin: 0; font-size: 46px; letter-spacing: 14px; text-shadow: 0 3px 0 #000, 0 0 30px rgba(232,200,100,0.3); }
-    #loadtrack { width: 320px; height: 8px; background: #111; border: 1px solid #4a514b; }
-    #loadbar { width: 0; height: 100%; background: linear-gradient(90deg, #6d8f3c, #c9d77a); transition: width 0.2s; }
-    #loadtext { font-size: 12px; letter-spacing: 3px; color: #8fa889; }
+    #loading h1 { margin: 0; font-size: 46px; letter-spacing: 14px; text-shadow: 0 3px 0 #000, 0 0 30px rgba(110,220,255,0.45); }
+    #loadtrack { width: 320px; height: 8px; background: #0a0f18; border: 1px solid #3d4a5e; }
+    #loadbar { width: 0; height: 100%; background: linear-gradient(90deg, #2a7fa8, #8ff0ff); transition: width 0.2s; }
+    #loadtext { font-size: 12px; letter-spacing: 3px; color: #7f9cb8; }
+    /* the mission list */
+    #menu { display: none; flex-direction: column; gap: 6px; width: 360px; }
+    .mission { display: flex; align-items: center; gap: 14px; padding: 10px 14px; cursor: pointer; font: inherit; color: #c8dcf0; text-align: left;
+        background: linear-gradient(90deg, rgba(40,70,100,0.55), rgba(20,30,46,0.55)); border: 1px solid #3d5a78; border-left: 3px solid #5ce8ff; }
+    .mission:hover { background: linear-gradient(90deg, rgba(60,110,150,0.65), rgba(30,46,70,0.6)); }
+    .mission .num { font: 700 18px Consolas, monospace; color: #5ce8ff; }
+    .mission .mn { flex: 1; font-weight: 700; letter-spacing: 3px; font-size: 14px; }
+    .mission .stars { color: #f4d36b; letter-spacing: 2px; font-size: 15px; }
+    .mission.locked { cursor: not-allowed; opacity: 0.45; border-left-color: #556; }
+    .mission.locked .num { color: #778; }
 
     /* money and the build panel */
-    #credits { font: 700 20px/1 "Consolas", "Courier New", monospace; color: #f4d36b; text-align: center; letter-spacing: 2px; padding: 6px 0;
-        text-shadow: 0 0 10px rgba(244,211,107,0.35); }
+    #credits { font: 700 20px/1 "Consolas", "Courier New", monospace; color: #7ff2ff; text-align: center; letter-spacing: 2px; padding: 5px 0;
+        text-shadow: 0 0 10px rgba(127,242,255,0.4); }
     #credits.gain { animation: gain 0.6s; }
-    @keyframes gain { 0% { color: #fff; transform: scale(1.15); } 100% { color: #f4d36b; transform: scale(1); } }
-    #build { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-    .bbtn { position: relative; overflow: hidden; height: 44px; padding: 4px 6px; text-align: left; cursor: pointer; font: inherit;
-        background: linear-gradient(180deg, #3a423b, #262b27); border: 1px solid #5a645b; color: #e6f0e2; border-radius: 2px; }
-    .bbtn:hover { border-color: #9fd38a; }
-    .bbtn .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(120, 220, 90, 0.28); }
-    .bbtn .nm { position: relative; display: block; font-size: 11.5px; font-weight: 600; }
-    .bbtn .cost { position: relative; display: block; font-size: 11px; color: #f4d36b; }
+    @keyframes gain { 0% { color: #fff; transform: scale(1.15); } 100% { color: #7ff2ff; transform: scale(1); } }
+    #power { font: 10.5px Consolas, monospace; letter-spacing: 1px; color: #8fdc9a; }
+    #power .pbar { height: 6px; background: #0b0e14; border: 1px solid #34404f; margin-bottom: 2px; }
+    #power .pbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3fae5c, #9dff9a); transition: width 0.3s; }
+    #power.low { color: #ff6a5a; animation: lowp 1s infinite; }
+    #power.low .pbar i { background: linear-gradient(90deg, #c03020, #ff6a5a); }
+    @keyframes lowp { 50% { color: #ffb0a0; } }
+    .tabs { display: flex; gap: 3px; margin-bottom: 4px; }
+    .tab { flex: 1; padding: 4px 0; font: 600 10px "Segoe UI", sans-serif; letter-spacing: 2px; cursor: pointer; color: #7f9cb8;
+        background: #161c26; border: 1px solid #34404f; border-radius: 2px; }
+    .tab.on { color: #dff6ff; background: #2a3a50; border-color: #5c84a8; }
+    .tab.alert { animation: glow 0.8s infinite; color: #f4d36b; }
+    .bgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .bbtn { position: relative; overflow: hidden; height: 42px; padding: 4px 6px; text-align: left; cursor: pointer; font: inherit;
+        background: linear-gradient(180deg, #2f3b4c, #1e2633); border: 1px solid #4a5c74; color: #e2ecf8; border-radius: 2px; }
+    .bbtn:hover { border-color: #8fd8f5; }
+    .bbtn .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(92, 200, 255, 0.3); }
+    .bbtn .nm { position: relative; display: block; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .bbtn .cost { position: relative; display: block; font-size: 10.5px; color: #f4d36b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bbtn .cnt { position: absolute; right: 5px; top: 3px; font-size: 12px; font-weight: 700; color: #9dff7a; }
     .bbtn.poor .cost { color: #ff6a5a; }
-    .bbtn.off { opacity: 0.35; cursor: not-allowed; }
+    .bbtn.off { opacity: 0.4; cursor: not-allowed; }
+    .bbtn.off .cost { color: #9aa8b8; }
+    .bbtn.ready { border-color: #5cff9a; animation: glow 1s infinite; }
+    .bbtn.ready .cost { color: #5cff9a; font-weight: 700; }
     .bbtn.new { animation: glow 0.8s 3; }
     @keyframes glow { 50% { border-color: #f4d36b; box-shadow: 0 0 12px rgba(244,211,107,0.7); } }
-    #intel { font-size: 11.5px; letter-spacing: 1px; color: #8fa889; text-align: center; padding: 4px; border: 1px solid #2c332d; }
+    #intel { font-size: 11px; letter-spacing: 1px; color: #7f9cb8; text-align: center; padding: 4px; border: 1px solid #2a3442; }
     #intel.hot { color: #ffb0a0; border-color: #7a2a20; background: rgba(120, 30, 20, 0.25); }
     #intel b { color: #ff6a5a; }
 
     /* the briefing on the loading screen, the end screen, pause */
-    #brief { display: none; max-width: 520px; text-align: center; color: #cfe8c4; font-size: 14px; line-height: 1.6; }
-    #brief h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: 5px; color: #8fa889; font-weight: 600; }
+    #brief { display: none; max-width: 560px; text-align: center; color: #c8dcf0; font-size: 14px; line-height: 1.6; }
+    #brief h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: 8px; color: #9fe8ff; font-weight: 700; }
     #brief p { margin: 6px 0; }
-    #brief b { color: #f4d36b; }
-    .go { margin-top: 16px; padding: 10px 34px; font: 700 15px "Segoe UI", sans-serif; letter-spacing: 4px; cursor: pointer; color: #10140f;
-        background: linear-gradient(180deg, #d7e98c, #8fb34a); border: 0; border-radius: 2px; box-shadow: 0 0 24px rgba(200, 230, 120, 0.3); }
+    #brief b { color: #7ff2ff; }
+    #bobj { list-style: none; padding: 8px 14px; margin: 10px auto; display: inline-block; text-align: left; border: 1px solid #2f4a64; background: rgba(4,10,20,0.5); }
+    #bobj li::before { content: "▸ "; color: #5ce8ff; }
+    #btip { color: #f4d36b; font-size: 12.5px; }
+    .go { margin-top: 12px; padding: 10px 34px; font: 700 15px "Segoe UI", sans-serif; letter-spacing: 4px; cursor: pointer; color: #061018;
+        background: linear-gradient(180deg, #a8f4ff, #3fb8dc); border: 0; border-radius: 2px; box-shadow: 0 0 24px rgba(110, 220, 255, 0.35); }
     .go:hover { filter: brightness(1.1); }
-    #end, #paused { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-        background: rgba(5, 7, 6, 0.78); color: #cfe8c4; }
+    .go.alt { background: linear-gradient(180deg, #3a4a60, #222c3a); color: #c8dcf0; box-shadow: none; }
+    .link { display: block; margin: 12px auto 0; background: none; border: 0; color: #7f9cb8; font: 12px "Segoe UI", sans-serif; letter-spacing: 2px; cursor: pointer; }
+    .link:hover { color: #dff6ff; }
+    #end, #paused { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+        background: rgba(3, 6, 12, 0.82); color: #c8dcf0; }
     #endtitle { margin: 0; font-size: 40px; letter-spacing: 10px; text-shadow: 0 3px 0 #000; }
-    #endtitle.won { color: #f4d36b; } #endtitle.lost { color: #ff6a5a; }
-    #endstats { display: grid; gap: 4px; min-width: 280px; margin-top: 8px; }
-    #endstats div { display: flex; justify-content: space-between; border-bottom: 1px solid #2c332d; padding: 3px 0; }
+    #endtitle.won { color: #7ff2ff; } #endtitle.lost { color: #ff6a5a; }
+    #endstars { font-size: 44px; letter-spacing: 10px; color: #3a4658; }
+    #endstars span.on { color: #f4d36b; text-shadow: 0 0 18px rgba(244,211,107,0.6); display: inline-block; animation: star 0.5s both; }
+    #endstars span.on:nth-child(2) { animation-delay: 0.35s; } #endstars span.on:nth-child(3) { animation-delay: 0.7s; }
+    @keyframes star { from { transform: scale(2.4); opacity: 0; } to { transform: none; opacity: 1; } }
+    #endstarsnote { font-size: 11.5px; color: #7f9cb8; letter-spacing: 1px; }
+    #endstats { display: grid; gap: 4px; min-width: 300px; margin-top: 6px; }
+    #endstats div { display: flex; justify-content: space-between; border-bottom: 1px solid #2a3442; padding: 3px 0; }
     #endstats b { color: #fff; }
-    #paused h1 { letter-spacing: 12px; color: #e8d9a0; }
+    #endbtns { display: flex; gap: 10px; }
+    #paused h1 { letter-spacing: 12px; color: #9fe8ff; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
@@ -93,36 +151,45 @@
 </head>
 <body>
 <div id="app">
-    <div id="view"><div id="note"></div></div>
+    <div id="view"><div id="note"></div>
+        <div id="objectives"><h3 id="mname"></h3><ul id="objlist"></ul></div>
+    </div>
     <div id="side">
-        <div class="brand"><h1>IRONFRONT</h1><small>OPERATION VALLEY · <span class="ver"></span></small></div>
-        <div class="frame" id="credits">$ 0</div>
+        <div class="brand"><h1>IRONFRONT</h1><small><span id="brandsub">KESSAR</span> · <span class="ver"></span></small></div>
+        <div class="frame" id="credits"><span id="cr">◆ 0</span><button id="mute" title="Sound (M)">🔊</button></div>
+        <div id="power"><div class="pbar"><i id="pfill"></i></div><span id="ptext">POWER</span></div>
         <div id="intel"></div>
         <div><div class="label">RADAR</div><div class="frame"><canvas id="radar" width="200" height="200"></canvas></div></div>
-        <div><div class="label">BUILD</div><div id="build"></div></div>
+        <div>
+            <div class="tabs"><button class="tab on" id="tab-s" data-tab="s">STRUCTURES</button><button class="tab" id="tab-u" data-tab="u">FORCES</button></div>
+            <div id="build-s" class="bgrid"></div><div id="build-u" class="bgrid" style="display:none"></div>
+        </div>
         <div><div class="label">SELECTED</div><div class="frame" id="selinfo"></div></div>
         <div id="help">
             <div><kbd>Drag</kbd> box select · <kbd>Click</kbd> unit · <kbd>Dbl</kbd> all of a kind</div>
             <div><kbd>Click</kbd>/<kbd>Right</kbd> map: move · enemy: <span style="color:#ff5a4a">attack</span></div>
             <div><kbd>Ctrl</kbd>+<kbd>1-9</kbd> team · <kbd>1-9</kbd> recall · <kbd>X</kbd> stop</div>
-            <div><kbd>WASD</kbd>/edge scroll · wheel zoom · <kbd>P</kbd> pause</div>
+            <div><kbd>Tab</kbd> structures/forces · <kbd>Esc</kbd> cancel placing</div>
+            <div><kbd>WASD</kbd>/edge scroll · wheel zoom · <kbd>P</kbd> pause · <kbd>M</kbd> sound</div>
             <div><kbd>Middle drag</kbd>/<kbd>Q</kbd><kbd>E</kbd> turn &amp; tilt · <kbd>Home</kbd> reset</div>
         </div>
     </div>
 </div>
 <div id="selbox"></div>
-<div id="loading"><h1>IRONFRONT</h1><div id="loadtrack"><div id="loadbar"></div></div><div id="loadtext">LOADING THE BATTLEFIELD</div><div class="ver"></div>
+<div id="loading"><h1>IRONFRONT</h1><div id="loadtrack"><div id="loadbar"></div></div><div id="loadtext">LANDING ON KESSAR</div><div class="ver"></div>
+    <div id="menu"><div id="missions"></div></div>
     <div id="brief">
-        <h2>OPERATION VALLEY</h2>
-        <p>An enemy army has dug in at the <b>north-east</b> end of the valley, behind gun turrets.
-           Our base holds the <b>south west</b>.</p>
-        <p>Send the <b>harvester</b> to mine gold, spend it on riflemen and tanks,
-           then <b>destroy every enemy building</b>. Expect their attack waves: hold the base.</p>
-        <p style="color:#8fa889;font-size:12.5px">Drag to select · click to move or attack · build from the side panel</p>
+        <h2 id="bname"></h2>
+        <p id="btext"></p>
+        <ul id="bobj"></ul>
+        <p id="btip"></p>
+        <p style="color:#7f9cb8;font-size:12.5px">Drag to select · click to move or attack · build from the side panel</p>
         <button class="go" id="go">START MISSION</button>
+        <button class="link" id="back">◂ ALL MISSIONS</button>
     </div>
 </div>
-<div id="end"><h1 id="endtitle"></h1><div id="endtext"></div><div id="endstats"></div><button class="go" id="again">PLAY AGAIN</button></div>
+<div id="end"><h1 id="endtitle"></h1><div id="endtext"></div><div id="endstars"></div><div id="endstarsnote"></div><div id="endstats"></div>
+    <div id="endbtns"><button class="go" id="next">NEXT MISSION ▸</button><button class="go alt" id="retry">RETRY</button><button class="go alt" id="tomenu">MISSIONS</button></div></div>
 <div id="paused"><h1>PAUSED</h1><div>press P to continue</div></div>
 <script type="module" src="src/main.js"></script>
 </body>
