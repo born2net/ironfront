@@ -1,5 +1,5 @@
-// The map: a height field with rolling ground, two hills, a river with one shallow ford, a dirt road,
-// an ore field and a raised border. Everything is made from code (no texture files), so the same
+// The map, on the mining moon Kessar: a height field with rolling regolith, two hills, a coolant river with
+// shallow fords, paved tracks, flux fields and a raised border. Everything is made from code (no texture files), so the same
 // functions give the 3D ground, the water's depth, the minimap picture and the walkable grid.
 import * as THREE from 'three';
 
@@ -116,10 +116,11 @@ export function normalAt(x, z, out = _n) {
 export const slopeAt = (x, z) => 1 - normalAt(x, z).y;
 
 // ---------- colours (shared by the 3D ground and the radar) ----------
+// the moon's ground: grey-violet regolith, rust-red dust, pale paved tracks, dark glassy banks, flux-stained fields
 const C = {
-    grassA: new THREE.Color(0x6a8f38), grassB: new THREE.Color(0x4f7530), grassDry: new THREE.Color(0x98935a),
-    dirt: new THREE.Color(0x8a6c48), road: new THREE.Color(0x9b7d55), sand: new THREE.Color(0xc9b47e),
-    mud: new THREE.Color(0x5f5238), rock: new THREE.Color(0x857c70), ore: new THREE.Color(0x6d5236),
+    grassA: new THREE.Color(0x77707a), grassB: new THREE.Color(0x5f5966), grassDry: new THREE.Color(0x8d7a6c),
+    dirt: new THREE.Color(0x8e5a42), road: new THREE.Color(0xa7a6a0), sand: new THREE.Color(0x4c4a58),
+    mud: new THREE.Color(0x2d2b38), rock: new THREE.Color(0x6e6870), ore: new THREE.Color(0x3f7a80),
 };
 const _c = new THREE.Color();
 export function colorAt(x, z, out = new THREE.Color()) {
@@ -211,13 +212,13 @@ export function buildWater() {
                 if (depth < -0.02) discard;
                 vec2 p = vWorld.xz;
                 float w = wave(p * 0.9 + uTime * vec2(0.6, 0.35)) + 0.5 * wave(p * 1.9 - uTime * vec2(0.45, 0.8)) + 0.25 * wave(p * 3.7 + uTime * 1.2);
-                vec3 deep = vec3(0.025, 0.09, 0.12), shallow = vec3(0.09, 0.24, 0.24);
+                vec3 deep = vec3(0.01, 0.05, 0.12), shallow = vec3(0.05, 0.42, 0.52);   // glowing coolant
                 vec3 col = mix(shallow, deep, smoothstep(0.0, 1.8, depth));
                 // w runs from -1.75 to 1.75: brought into 0..1 before the power, else the peaks burn white
                 col += vec3(0.55, 0.65, 0.7) * pow(clamp(w / 1.75 * 0.5 + 0.5, 0.0, 1.0), 10.0) * 0.35;
                 float foam = 1.0 - smoothstep(0.0, 0.12, depth + w * 0.03);
                 foam *= 0.6 + 0.4 * sin(uTime * 2.0 + p.x * 3.0 + p.y * 2.0);
-                col = mix(col, vec3(0.75, 0.8, 0.76), clamp(foam, 0.0, 1.0) * 0.6);
+                col = mix(col, vec3(0.55, 0.95, 1.0), clamp(foam, 0.0, 1.0) * 0.6);
                 float a = max(mix(0.65, 0.93, smoothstep(0.0, 1.0, depth)), foam * 0.7);
                 gl_FragColor = vec4(col, a);
                 #include <colorspace_fragment>

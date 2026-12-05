@@ -43,6 +43,7 @@ export class FX {
         this.debris = [];
         this.meshes = [];     // rings, markers, scorch marks, tracers: things with their own update
         this.shells = [];
+        this.bolts = [];      // laser bolts in flight
         this.timers = [];
         this.shake = 0;
         this.tex = {
@@ -193,10 +194,10 @@ export class FX {
         this.groundMesh(pos, this.tex.ring, {size: [0.4, 2.4], life: 0.45, alpha: [0.8, 0], color, additive: true, y: 0.1});
     }
 
-    muzzle(pos, dir, big) {
-        this.spawn({tex: this.tex.fire, add: true, pos, life: big ? 0.12 : 0.06, size: big ? [1.4, 2.0] : [0.45, 0.6], alpha: [1, 0], color: 0xfff0b0});
+    muzzle(pos, dir, big, color = 0xfff0b0) {
+        this.spawn({tex: this.tex.fire, add: true, pos, life: big ? 0.12 : 0.06, size: big ? [1.4, 2.0] : [0.45, 0.6], alpha: [1, 0], color});
         if (big) {
-            this.flash(pos, 14, 0.15, 0xffd090);
+            this.flash(pos, 14, 0.15, color);
             for (let i = 0; i < 6; i++) {
                 const v = dir.clone().multiplyScalar(2 + Math.random() * 2).add(new THREE.Vector3((Math.random() - 0.5), Math.random() * 0.6, (Math.random() - 0.5)));
                 this.spawn({tex: this.tex.smoke, pos, vel: v, life: 1 + Math.random() * 0.6, size: [0.5, 2.0], alpha: [0.5, 0], color: 0x8a8580, drag: 2});
@@ -211,6 +212,35 @@ export class FX {
         this.meshes.push({m: line, t: 0, life: 0.07, alpha: [1, 0], line: true});
     }
 
+    /** a laser bolt: a short bright streak that flies from the gun to the target */
+    bolt(from, to, color) {
+        const dir = to.clone().sub(from), len = dir.length();
+        const geo = new THREE.CylinderGeometry(0.045, 0.045, Math.min(1.6, len), 4, 1, true);
+        geo.rotateX(Math.PI / 2);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false}));
+        m.position.copy(from);
+        m.lookAt(to);
+        this.scene.add(m);
+        this.bolts.push({m, from: from.clone(), to: to.clone(), t: 0, dur: Math.max(0.05, len / 70)});
+    }
+
+    /** a railgun shot: an instant beam that fades, with a glow at both ends */
+    beam(from, to, color = 0x8ff4ff) {
+        const dir = to.clone().sub(from), len = dir.length();
+        for (const [r, a] of [[0.07, 1], [0.22, 0.45]]) {
+            const geo = new THREE.CylinderGeometry(r, r, len, 6, 1, true);
+            geo.rotateX(Math.PI / 2);
+            const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color: a === 1 ? 0xffffff : color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false}));
+            m.position.copy(from).addScaledVector(dir, 0.5);
+            m.lookAt(to);
+            this.scene.add(m);
+            this.meshes.push({m, t: 0, life: 0.35, alpha: [a, 0]});
+        }
+        this.spawn({tex: this.tex.spark, add: true, pos: from, life: 0.2, size: [1.6, 0.4], alpha: [1, 0], color});
+        this.spawn({tex: this.tex.spark, add: true, pos: to, life: 0.3, size: [2.2, 0.6], alpha: [1, 0], color});
+        this.flash(to, 10, 0.2, color);
+    }
+
     impact(pos) {
         for (let i = 0; i < 4; i++) {
             const v = new THREE.Vector3((Math.random() - 0.5) * 4, 2 + Math.random() * 3, (Math.random() - 0.5) * 4);
@@ -219,21 +249,29 @@ export class FX {
         this.spawn({tex: this.tex.dust, pos, vel: new THREE.Vector3(0, 0.6, 0), life: 0.6, size: [0.3, 1.1], alpha: [0.6, 0], color: 0xa08a6a});
     }
 
+    /** welding sparks, for a structure going up */
+    sparks(pos, color = 0x9ff0ff) {
+        for (let i = 0; i < 3; i++) {
+            const v = new THREE.Vector3((Math.random() - 0.5) * 5, 2 + Math.random() * 4, (Math.random() - 0.5) * 5);
+            this.spawn({tex: this.tex.spark, add: true, pos, vel: v, life: 0.4, size: [0.35, 0.08], gravity: 14, color});
+        }
+    }
+
     dust(pos, scale = 1) {
         this.spawn({tex: this.tex.dust, pos, vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.35 + Math.random() * 0.4, (Math.random() - 0.5) * 0.6),
             life: 1.2 + Math.random() * 0.6, size: [0.6 * scale, 2.4 * scale], alpha: [0.45, 0], color: 0xb09a78, drag: 0.8, spin: (Math.random() - 0.5)});
     }
 
     /** a shell flying from a gun to a point in an arc; onHit when it lands */
-    shell(from, to, speed, onHit) {
+    shell(from, to, speed, onHit, color = 0xfff2c0) {
         const s = this.sprite(this.tex.spark, true);
-        s.scale.setScalar(0.55);
+        s.scale.setScalar(0.8);
         s.material.opacity = 1;
-        s.material.color.set(0xfff2c0);
+        s.material.color.set(color);
         s.renderOrder = 6;
         this.scene.add(s);
         const dist = from.distanceTo(to);
-        this.shells.push({s, from: from.clone(), to: to.clone(), t: 0, dur: dist / speed, arc: dist * 0.06, onHit, trail: 0});
+        this.shells.push({s, from: from.clone(), to: to.clone(), t: 0, dur: dist / speed, arc: dist * 0.05, onHit, trail: 0, color});
     }
 
     update(dt, camera) {
@@ -304,7 +342,7 @@ export class FX {
             sh.trail += dt;
             if (sh.trail > 0.02) {
                 sh.trail = 0;
-                this.spawn({tex: this.tex.smoke, pos: sh.s.position, life: 0.5, size: [0.2, 0.7], alpha: [0.4, 0], color: 0xb0aaa0});
+                this.spawn({tex: this.tex.spark, add: true, pos: sh.s.position, life: 0.25, size: [0.5, 0.1], alpha: [0.7, 0], color: sh.color});
             }
             if (k >= 1) {
                 this.scene.remove(sh.s);
@@ -313,6 +351,18 @@ export class FX {
                 this.pool.get(key).push(sh.s);
                 this.shells.splice(i, 1);
                 sh.onHit && sh.onHit(sh.to);
+            }
+        }
+        for (let i = this.bolts.length - 1; i >= 0; i--) {
+            const b = this.bolts[i];
+            b.t += dt;
+            const k = Math.min(1, b.t / b.dur);
+            b.m.position.lerpVectors(b.from, b.to, k);
+            if (k >= 1) {
+                this.scene.remove(b.m);
+                b.m.geometry.dispose();
+                b.m.material.dispose();
+                this.bolts.splice(i, 1);
             }
         }
         for (const l of this.lights) {

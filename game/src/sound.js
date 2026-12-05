@@ -62,6 +62,33 @@ export const sfx = {
         lastRifle = ctx.currentTime;
         burst(0.07, 0.35 * vol, 'bandpass', 2600, 900);
     },
+    /** a pulse rifle / rover laser: a short falling zap */
+    laser(vol = 1, enemy = false) {
+        if (!ctx || ctx.currentTime - lastRifle < 0.035) return;
+        lastRifle = ctx.currentTime;
+        const f = enemy ? 1300 : 1700;
+        tone(f * (0.9 + Math.random() * 0.2), 0.09, 'sawtooth', 0.045 * vol, 0, f * 0.3);
+        burst(0.05, 0.12 * vol, 'highpass', 3000, 1500);
+    },
+    /** a plasma cannon: a thump with an electric crack */
+    plasma(vol = 1) {
+        burst(0.35, 0.7 * vol, 'lowpass', 2600, 160);
+        tone(110, 0.28, 'sine', 0.45 * vol, 0, 40);
+        tone(900, 0.12, 'sawtooth', 0.05 * vol, 0, 200);
+    },
+    /** a railgun: a charge whine, then a sharp crack */
+    rail(vol = 1) {
+        tone(400, 0.12, 'sine', 0.08 * vol, 0, 2400);
+        burst(0.25, 0.9 * vol, 'highpass', 5000, 900, 0.1);
+        tone(70, 0.4, 'sine', 0.4 * vol, 0.1, 30);
+    },
+    ready() { tone(880, 0.07, 'triangle', 0.07); tone(1320, 0.12, 'triangle', 0.07, 0.07); },
+    place() { burst(0.4, 0.5, 'lowpass', 900, 120); tone(140, 0.3, 'square', 0.06, 0, 70); tone(660, 0.1, 'triangle', 0.06, 0.25); },
+    alert() { for (let i = 0; i < 3; i++) { tone(740, 0.12, 'square', 0.05, i * 0.22); tone(520, 0.1, 'square', 0.05, i * 0.22 + 0.11); } },
+    objective() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.08, i * 0.09)); },
+    powerDown() { tone(500, 0.6, 'sawtooth', 0.06, 0, 80); },
+    victory() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, 'triangle', 0.09, i * 0.14)); },
+    defeat() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.4, 'sawtooth', 0.06, i * 0.22)); },
     explosion(power = 1, vol = 1) {
         burst(1.6 * power, 1.1 * vol, 'lowpass', 1800, 90);
         burst(0.5, 0.6 * vol, 'highpass', 1500, 400);

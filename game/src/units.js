@@ -2,7 +2,7 @@
 // team ('player' or 'enemy'; barrels and crates to none). A unit follows a path, turns before it drives (vehicles)
 // or on the spot (soldiers), leans with the ground and keeps apart from others. It fights: an order to attack, an
 // enemy that comes near while it stands, one met on an attack-move, or one that shoots it; a tank also fires its
-// turret on the move. A harvester mines gold and carries it to its team's refinery.
+// turret on the move. A harvester mines flux and carries it to its team's refinery.
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -15,7 +15,10 @@ export const wrap = (a) => {
 /** two things on different teams (barrels and crates have none, so nobody fights them unless told to) */
 export const hostile = (a, b) => !!(a && b && a.team && b.team && a.team !== b.team);
 const barColor = (f) => (f > 0.5 ? 0x39e639 : f > 0.25 ? 0xffd23a : 0xff3b30);
-const HARVEST_LOAD = 500;   // gold a harvester carries per trip
+const HARVEST_LOAD = 500;   // flux a harvester carries per trip
+/** the colour of a team's lasers and plasma */
+export const FIRE = {player: 0x5fe3ff, enemy: 0xff5a36};
+const fireOf = (team) => FIRE[team] ?? 0xffe07a;
 
 /** the corner brackets drawn over a selected unit, in the classic style */
 function bracketTexture() {
@@ -364,7 +367,7 @@ export class Unit {
     }
 
     fire(target) {
-        const w = this.world, d = this.def;
+        const w = this.world, d = this.def, color = fireOf(this.team);
         let tx = target.pos.x, tz = target.pos.z;
         if (target.building) {   // a building is hit on the wall that faces the shooter, not in its middle
             const dx = this.pos.x - tx, dz = this.pos.z - tz, l = Math.hypot(dx, dz) || 1, k = target.radius * 0.75;
@@ -372,36 +375,45 @@ export class Unit {
         }
         const dir = _v.set(Math.sin(this.aimDir()), 0, Math.cos(this.aimDir()));
         const vol = w.volumeAt(this.pos);
-        if (this.weapon === 'cannon' || this.weapon === 'ap') {
-            const ap = this.weapon === 'ap';   // armour piercing: a fast, flat shot with almost no blast
+        if (this.weapon === 'ap') {
+            // the railgun: an instant beam, armour piercing, no blast
+            const muzzle = this.pos.clone().addScaledVector(dir, d.muzzle).add(new THREE.Vector3(0, this.height * (d.muzzleY ?? 0.62), 0));
+            const at = new THREE.Vector3(tx, w.heightAt(tx, tz) + target.aimY, tz);
+            w.fx.beam(muzzle, at, this.team === 'enemy' ? 0xff7a5a : 0x9ff6ff);
+            w.fx.impact(at);
+            w.sfx.rail(vol);
+            this.recoil = 1;
+            if (!target.dead) target.damage(d.damage, this);
+            this.cool = d.reload;
+        } else if (this.weapon === 'cannon') {
             const muzzle = this.pos.clone().addScaledVector(dir, d.muzzle).add(new THREE.Vector3(0, this.height * (d.muzzleY ?? 0.62), 0));
             const aimAt = new THREE.Vector3(tx + (Math.random() - 0.5) * 0.4, w.heightAt(tx, tz) + target.aimY, tz + (Math.random() - 0.5) * 0.4);
-            w.fx.muzzle(muzzle, dir.clone(), true);
-            w.sfx.cannon(vol);
+            w.fx.muzzle(muzzle, dir.clone(), true, color);
+            w.sfx.plasma(vol);
             this.recoil = 1;
-            w.fx.shell(muzzle, aimAt, ap ? 60 : 38, (at) => {
-                w.fx.explosion(at, ap ? 0.3 : 0.45);
+            w.fx.shell(muzzle, aimAt, 42, (at) => {
+                w.fx.explosion(at, 0.45);
                 w.sfx.explosion(0.5, w.volumeAt(at) * 0.6);
                 if (!target.dead) target.damage(d.damage, this);
-                if (!ap) splash(w, at, this, target, d.damage * 0.4);
-            });
+                splash(w, at, this, target, d.damage * 0.4);
+            }, color);
             this.cool = d.reload;
         } else {
-            // rifles and machine guns fire short bursts
+            // pulse rifles and rover lasers fire bursts of bolts
             const mg = this.weapon === 'mg';
             const muzzle = this.pos.clone().addScaledVector(dir, d.muzzle ?? 0.45).add(new THREE.Vector3(0, this.height * (d.muzzleY ?? 0.62), 0));
             const hit = new THREE.Vector3(tx + (Math.random() - 0.5) * 0.8, w.heightAt(tx, tz) + target.aimY - 0.2 + Math.random() * 0.6, tz + (Math.random() - 0.5) * 0.8);
-            w.fx.muzzle(muzzle, dir.clone(), false);
-            w.fx.tracer(muzzle, hit, mg ? 0xffb347 : 0xffe07a);
-            w.fx.impact(hit);
-            w.sfx.rifle(vol * (mg ? 1 : 0.8));
+            w.fx.muzzle(muzzle, dir.clone(), false, color);
+            w.fx.bolt(muzzle, hit, color);
+            w.later(hit.distanceTo(muzzle) / 70, () => w.fx.impact(hit));
+            w.sfx.laser(vol * (mg ? 1 : 0.8), this.team === 'enemy');
             if (!target.dead) target.damage(d.damage, this);
             this.burst++;
-            if (this.burst >= (d.burst ?? 5)) { this.burst = 0; this.cool = d.reload; } else this.cool = mg ? 0.07 : 0.09;
+            if (this.burst >= (d.burst ?? 5)) { this.burst = 0; this.cool = d.reload; } else this.cool = mg ? 0.08 : 0.11;
         }
     }
 
-    /** a harvester: find gold, mine a load, carry it to the refinery, repeat */
+    /** a harvester: find flux, mine a load, carry it to the nearest refinery, repeat */
     harvest(dt) {
         const w = this.world;
         if (this.manual) {   // the player sent it somewhere: it goes, then gets back to work
@@ -410,7 +422,12 @@ export class Unit {
             this.hstate = this.cargo >= HARVEST_LOAD ? 'return' : 'seek';
             this.oreT = null;
         }
-        const refinery = w.game ? w.game.structure(this.team, 'refinery') : null;
+        let refinery = null, rd = Infinity;
+        for (const p of w.props) {
+            if (p.dead || p.team !== this.team || p.role !== 'refinery') continue;
+            const dd = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+            if (dd < rd) { rd = dd; refinery = p; }
+        }
         if (this.hstate === 'seek') {
             if (this.cargo >= HARVEST_LOAD) { this.hstate = 'return'; return; }
             if (!this.oreT || this.oreT.amount <= 0) {
@@ -564,7 +581,7 @@ export class Prop {
         this.building = building;
         this.team = team;
         this.turret = turret;
-        this.role = role;          // 'hq' | 'factory' | 'barracks' | 'refinery' | 'turret' | null
+        this.role = role;          // 'hq' | 'reactor' | 'factory' | 'barracks' | 'refinery' | 'turret' | 'radar' | 'lab' | null
         this.height = height;
         this.aimY = building ? height * 0.45 : 0.5;   // where shots are aimed, above the ground
         this.dead = false;
@@ -575,7 +592,8 @@ export class Prop {
         object.position.copy(this.pos);
         world.scene.add(object);
         if (turret) {   // the top of the gun turns on its base
-            this.gun = object.getObjectByName('Turret_Cannon_Top') || null;
+            this.gun = null;
+            object.traverse((n) => { if (!this.gun && /_Top$/.test(n.name)) this.gun = n; });
             this.gunRest = this.gun ? this.gun.quaternion.clone() : null;
             this.gunYaw = 0;
             this.range = o.range ?? 14;
@@ -586,6 +604,8 @@ export class Prop {
             this.bar = makeBar(world.scene, Math.max(1.6, radius * 1.1), 0.22, 10);
             this.bar.group.visible = false;
         }
+        this.rise = o.rise ? 0 : 1;   // a new structure rises out of the ground
+        if (o.rise) object.position.y = this.pos.y - height;
     }
     get enemy() { return this.team === 'enemy'; }
     damage(n, from = null) {
@@ -660,9 +680,15 @@ export class Prop {
         }
         return best;
     }
+    /** a turret without power stands still, its gun lowered */
+    get offline() { return !!this.world.game && !this.world.game.powered(this.team); }
     updateGun(dt) {
         const w = this.world;
         this.cool -= dt;
+        if (this.offline) {
+            if (Math.random() < dt * 1.5) w.fx.sparks(this.pos.clone().setY(this.pos.y + this.height * 0.8), 0xffc060);
+            return;
+        }
         const t = this.nearestEnemy(this.range);
         if (!t) return;
         const want = Math.atan2(t.pos.x - this.pos.x, t.pos.z - this.pos.z), diff = wrap(want - this.gunYaw);
@@ -671,17 +697,18 @@ export class Prop {
         else this.obj.rotation.y = this.gunYaw;
         if (Math.abs(wrap(want - this.gunYaw)) > 0.1 || this.cool > 0) return;
         this.cool = this.reload;
+        const color = fireOf(this.team);
         const dir = new THREE.Vector3(Math.sin(this.gunYaw), 0, Math.cos(this.gunYaw));
         const muzzle = this.pos.clone().addScaledVector(dir, this.radius * 1.1).add(new THREE.Vector3(0, this.height * 0.75, 0));
         const aimAt = new THREE.Vector3(t.pos.x + (Math.random() - 0.5) * 0.5, w.heightAt(t.pos.x, t.pos.z) + t.aimY, t.pos.z + (Math.random() - 0.5) * 0.5);
-        w.fx.muzzle(muzzle, dir, true);
-        w.sfx.cannon(w.volumeAt(this.pos));
-        w.fx.shell(muzzle, aimAt, 40, (at) => {
+        w.fx.muzzle(muzzle, dir, true, color);
+        w.sfx.plasma(w.volumeAt(this.pos));
+        w.fx.shell(muzzle, aimAt, 44, (at) => {
             w.fx.explosion(at, 0.5);
             w.sfx.explosion(0.55, w.volumeAt(at) * 0.6);
             if (!t.dead) t.damage(this.dmg, this);
             splash(w, at, this, t, this.dmg * 0.4);
-        });
+        }, color);
     }
     update(dt) {
         const w = this.world;
@@ -698,6 +725,17 @@ export class Prop {
             return;
         }
         if (this.dead) return;
+        if (this.rise < 1) {   // going up: out of the ground, with welding sparks
+            this.rise = Math.min(1, this.rise + dt / 2.2);
+            const e = 1 - Math.pow(1 - this.rise, 3);
+            this.obj.position.set(this.pos.x, this.pos.y - this.height * (1 - e), this.pos.z);
+            if (Math.random() < dt * 30) {
+                const a = Math.random() * Math.PI * 2;
+                w.fx.sparks(this.pos.clone().add(new THREE.Vector3(Math.cos(a) * this.radius, this.height * e * Math.random(), Math.sin(a) * this.radius)));
+            }
+            if (Math.random() < dt * 8) w.fx.dust(this.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * this.radius * 2, 0.2, (Math.random() - 0.5) * this.radius * 2)), 1.2);
+            return;
+        }
         // a little shake when hit (not for buildings: they are too heavy)
         this.hitT = Math.max(0, this.hitT - dt);
         const j = this.building ? 0 : this.hitT * 0.6;
