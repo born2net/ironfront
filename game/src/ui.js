@@ -159,7 +159,8 @@ export function renderHUD(v, me, L) {
         if (M.up && M.up.stage === 'prep' && a.rebel) acts.push('<button class="gold" data-do="store">Rebellion store</button>');
     }
     if (a && a.kind === 'emperor' && M.hand && !M.hand.done) acts.push(`<button class="gold" data-do="decrees">Choose decrees (${fmtTime(M.hand.deadline - t)})</button>`);
-    if (L.devSkip) acts.push('<button class="small" data-do="devSkip">dev: skip phase</button>');
+    if (L.devSkip) acts.push(`<span class="devbar">${L.test ? '<b>TEST</b> ' : ''}speed ${[1, 4, 10, 30].map((k) => `<button class="small ${L.speed === k ? 'gold' : ''}" data-do="speed" data-speed="${k}">x${k}</button>`).join('')}
+        <button class="small" data-do="devSkip">skip phase</button><button class="small" data-do="devBoat">summon boatman</button></span>`);
     set('actions', acts.join(''));
     // news
     set('news', M.news.slice().reverse().slice(0, 9).map((n) => `<div class="${n.kind}">${/^Day \d/.test(n.text) || !n.day ? '' : `Day ${n.day} · `}${esc(n.text)}</div>`).join(''));

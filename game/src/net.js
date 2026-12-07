@@ -99,6 +99,9 @@ const localT = {
         });
     },
 };
+// test mode: a room nobody else can reach (no network at all)
+const offlineT = {listen: async () => () => {}, dial: async () => { throw 'no-room'; }};
+const BOT_NAMES = ['An', 'Bao', 'Cuc', 'Dung', 'Hai', 'Kim', 'Long', 'Nga', 'Phuc', 'Quy', 'Son', 'Thao'];
 
 // ---------------- the session ----------------
 export class Net {
@@ -125,6 +128,28 @@ export class Net {
         this.remember();
         this.pushViews(true);
         return this.code;
+    }
+    // TEST MODE: a private offline room with computer players; the round starts at once
+    async test(name, role = 'villager', bots = 5) {
+        this.T = offlineT; this.mode = 'test';
+        this.name = name; this.testRole = role;
+        await this.host(newCode(), null);
+        const R = this.room;
+        R.s.test = true;
+        this.pid = R.join(name, await hash(this.token)).pid;
+        for (let i = 0; i < bots; i++) R.s.players[R.join(BOT_NAMES[i % BOT_NAMES.length], 'bot' + i).pid].bot = true;
+        this.testStart();
+        return this.code;
+    }
+    testStart() {
+        const R = this.room, s = R.s, A = (pid, m) => R.handle(pid, {type: 'act', ...m});
+        const bots = Object.values(s.players).filter((p) => p.bot);
+        const emp = this.testRole === 'emperor' ? this.pid : bots[0].id;
+        A(emp, {a: 'willing', on: true});
+        A(this.pid, {a: 'appoint', target: emp});
+        for (const p of Object.values(s.players)) A(p.id, {a: 'ready', on: true});
+        A(emp, {a: 'start'});
+        this.pushViews(true);
     }
     async join(code, name) {
         this.name = name;
@@ -256,6 +281,10 @@ export class Net {
             for (const [c, pid] of this.clients) if (to === '*' || to === pid) c.send(m);
         }
         R.out.length = 0;
+        if (R.s.test && R.s.phase === 'lobby' && !this.restarting) {      // test mode: Play Again starts the next round at once
+            this.restarting = true;
+            setTimeout(() => { this.restarting = false; this.testStart(); }, 300);
+        }
         if (R.isDirty && now - this.lastView > 120 || now - this.lastView > 2000) this.pushViews();
         if (R.s.match && R.s.phase === 'match' && now - this.lastPos > 90) {
             this.lastPos = now;

@@ -98,6 +98,8 @@ bindUI(async (what, d) => {
     const name = () => { const n = $('name').value.trim() || 'Villager'; localStorage.setItem('ironfront.name', n); return n; };
     try {
         if (what === 'create') { lobbyMsg('Opening a room...'); await net.create(name()); lobbyMsg(''); }
+        else if (what === 'test') { lobbyMsg('Starting a test round...'); await net.test(name(), d.role, +$('botcount').value || 5); lobbyMsg(''); }
+        else if (what === 'speed') net.send({type: 'act', a: 'dev', speed: +d.speed});
         else if (what === 'join') { lobbyMsg('Joining...'); await net.join(cleanCode($('joincode').value), name()); lobbyMsg(''); }
         else if (what === 'leave') { net.leave(); location.href = location.pathname + (net.mode === 'local' ? '?net=local' : ''); }
         else if (what === 'lobby') {
@@ -118,6 +120,7 @@ bindUI(async (what, d) => {
         else if (what === 'again') net.send({type: 'act', a: 'again'});
         else if (what === 'endCut') ui.endCut && ui.endCut();
         else if (what === 'devSkip') act('devSkip', {});
+        else if (what === 'devBoat') act('devBoat', {});
     } catch (e) { lobbyMsg(e.message); statusBar('', ''); }
 });
 function act(a, d = {}) {
@@ -133,6 +136,10 @@ if (saved && saved.code) {
     net.join(saved.code, saved.name).then(() => lobbyMsg('')).catch((e) => { lobbyMsg(e.message); net.forget(); });
 }
 if (params.get('room')) $('joincode').value = cleanCode(params.get('room'));
+if (params.has('test') && !(saved && saved.code)) {
+    const role = params.get('test') === 'emperor' ? 'emperor' : 'villager';
+    net.test(localStorage.getItem('ironfront.name') || 'Tester', role, +params.get('bots') || 5).catch((e) => lobbyMsg(e.message));
+}
 $('loading').remove();
 
 // ---------------- entering / leaving a match ----------------
@@ -256,7 +263,7 @@ function refresh() {
     const a = myActor();
     let outOfReach = false;
     if (ui.dialog && a) { const p = targetPos('npc:' + ui.dialog.key) || targetPos(ui.dialog.key); outOfReach = !p || Math.hypot(p.x - pos().x, p.z - pos().z) > INTERACT + 2.5; }
-    renderHUD(V, me, {t: nowT(), taxRate: taxRate(V.match), spectating, danger: danger > 0, outOfReach, stallOpen: stallOpen(V.match), devSkip: DEV && V.hostId === me});
+    renderHUD(V, me, {t: nowT(), taxRate: taxRate(V.match), spectating, danger: danger > 0, outOfReach, stallOpen: stallOpen(V.match), devSkip: (DEV || net.mode === 'test') && V.hostId === me, test: net.mode === 'test', speed: V.dev.speed});
     $('hint').textContent = hintText;
     show('hint', !!hintText);
 }

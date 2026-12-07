@@ -63,7 +63,10 @@ export const ECON = {
     },
     paradePay: 20,
     tax: {start: 10, step: 5, every: 40, exitMul: 2},
-    boat: {price: 150, seats: 2, fromDay: 5},
+    // the boatman (Prompt 6): a few secret visits per round, ONE seat each, a fixed fare for the whole match.
+    // fare 150 = 13 forge batches (12 coins / ~20 s) or 6 Mill parcels (26 coins / ~60 s): a dedicated saver
+    // has it by day 3-4 (see HANDOFF.md for the measured numbers)
+    boat: {price: 150, maxVisits: 3, stay: 90, days: [2, 3, 4, 5, 6], hear: 45},
 };
 export const SHOP = {
     meal:  {name: 'Bowl of phở', price: 5, heal: 40, stock: 6, text: 'Restores 40 health'},

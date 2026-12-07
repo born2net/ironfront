@@ -1,8 +1,8 @@
 // simnpc.js - the Emperor's guards (patrol, notice, alert, chase, search, return; or driven by the Emperor),
 // thieves on unsecured nights, the tax collector and his cordon, visitors (merchant, parade, boatman), palace
 // defenders, and what the Emperor is allowed to see.
-import {GUARD, SPEED, THIEF, ECON, PHASE} from './rules.js';
-import {POSTS, SPAWN, STATIONS, VISITORS, DEFENCE, TAX_POSTS, TAX_ROUTE, PALACE, inTown, inPalace} from './island.js';
+import {GUARD, SPEED, THIEF, ECON, PHASE, DAYS} from './rules.js';
+import {POSTS, SPAWN, STATIONS, VISITORS, DEFENCE, TAX_POSTS, TAX_ROUTE, PALACE, BOAT_SPOTS, inTown, inPalace} from './island.js';
 import {dist} from './physics.js';
 import {hurt, charge, pay} from './simplay.js';
 
@@ -263,13 +263,63 @@ export function paradeLeaves(R) {
     for (const a of Object.values(M.actors)) if (a.errand) { a.errand = null; R.toast(a.id, 'Sundown: the parade is over and your errand expired.', 'info'); }
     R.dirty();
 }
-export function boatmanArrives(R) {
-    const M = R.s.match, v = VISITORS.npc_boatman;
-    if (M.npcs.npc_boatman) return;
-    addNpc(R, 'npc_boatman', {kind: 'visitor', role: 'boatman', name: v.name, x: v.x, z: v.z, color: v.color});
-    R.news(`Rumour: a boatman waits at a hidden cove in the far south-east. A seat costs ${ECON.boat.price} coins.`, 'info', 'villagers');
+// ---------- the boatman (Prompt 6) ----------
+// At match creation the room plans up to `max` secret visits (2 or 3, a room setting) on days 2-6, each inside
+// the working day (never the morning decrees, never the dusk settlement) at a walkable shore spot. A visit
+// counts the moment he arrives, bought or not. Each visit has ONE seat. Nobody is told when or where.
+export function scheduleBoat(R) {
+    const M = R.s.match, b = ECON.boat, fixed = R.s.dev.boat === 'fixed';
+    const max = Math.max(0, Math.min(3, R.s.cfg?.boatVisits ?? b.maxVisits));
+    const n = fixed ? max : Math.max(Math.min(1, max), max - (R.rng() < 0.35 ? 1 : 0));    // fewer is possible
+    const days = b.days.slice(), chosen = [];
+    while (chosen.length < n && days.length) chosen.push(fixed ? days.shift() : days.splice(Math.floor(R.rng() * days.length), 1)[0]);
+    chosen.sort((x, y) => x - y);
+    M.boat = {fare: b.price, max, count: 0, visits: chosen.map((day, i) => {
+        const len = DAYS[day - 1].len, room = Math.max(1, len - PHASE.dusk - PHASE.morning - b.stay - 20);
+        const at = PHASE.morning + 10 + (fixed ? 10 : Math.floor(R.rng() * room));
+        const k = fixed ? i % BOAT_SPOTS.length : Math.floor(R.rng() * BOAT_SPOTS.length);
+        const sp = R.field.freeSpot(BOAT_SPOTS[k].x, BOAT_SPOTS[k].z);
+        return {id: `b${i + 1}`, day, at, until: Math.min(at + b.stay, len - PHASE.dusk - 2), x: sp.x, z: sp.z, spot: BOAT_SPOTS[k].name, state: 'pending', buyer: null};
+    })};
 }
-export function boatmanLeaves(R) { delete R.s.match.npcs.npc_boatman; R.dirty(); }
+// called every step: arrival, departure, and closing the offer cleanly when another phase takes over
+export function updateBoat(R) {
+    const M = R.s.match, B = M.boat;
+    if (!B) return;
+    for (const v of B.visits) if (v.state === 'pending' && v.day < M.day) v.state = 'missed';     // skipped over (dev clock)
+    const here = B.visits.find((v) => v.state === 'here');
+    if (here) {
+        if (M.phase !== 'day' || M.day !== here.day || M.dayT >= here.until) closeVisit(R, here, 'gone');
+        return;
+    }
+    if (M.phase !== 'day') return;
+    const v = B.visits.find((x) => x.state === 'pending' && x.day === M.day && M.dayT >= x.at);
+    if (!v) return;
+    if (M.dayT >= v.until) { v.state = 'missed'; return; }
+    v.state = 'here';
+    B.count++;
+    addNpc(R, 'npc_boatman', {kind: 'visitor', role: 'boatman', name: 'Boatman', x: v.x, z: v.z, color: VISITORS.npc_boatman.color, visit: v.id, fare: B.fare});
+}
+export function closeVisit(R, v, state) {
+    v.state = state;
+    delete R.s.match.npcs.npc_boatman;
+    R.dirty();
+}
+// developer / test mode: bring the next planned visit forward to now (the cap still holds)
+export function summonBoat(R, pid) {
+    const M = R.s.match, B = M.boat, no = (t) => R.toast(pid, t, 'bad');
+    if (!B) return;
+    if (B.visits.some((v) => v.state === 'here')) return no('The boatman is already on the island.');
+    const v = B.visits.find((x) => x.state === 'pending');
+    if (!v) return no(`No boatman visits left this round (${B.count} of at most ${B.max} came).`);
+    if (M.phase !== 'day') return no('He only comes during the working day: skip to the day first.');
+    const me = M.actors[pid], focus = me && me.kind === 'villager' && me.status === 'alive' ? me : M.actors[Object.keys(M.actors).find((id) => M.actors[id].kind === 'villager' && M.actors[id].status === 'alive')];
+    const sp = focus ? BOAT_SPOTS.reduce((p, q) => dist(q, focus) < dist(p, focus) ? q : p) : BOAT_SPOTS[0];
+    const f = R.field.freeSpot(sp.x, sp.z);
+    Object.assign(v, {day: M.day, at: M.dayT, until: Math.min(M.dayT + ECON.boat.stay, M.len - PHASE.dusk - 2), x: f.x, z: f.z, spot: sp.name});
+    updateBoat(R);
+    R.toast(pid, `dev: the boatman is at ${sp.name}.`, 'info');
+}
 
 // ---------- thieves ----------
 export function startThieves(R) {

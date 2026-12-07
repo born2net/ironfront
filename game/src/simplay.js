@@ -187,7 +187,7 @@ export function act(R, pid, m) {
     const M = R.s.match, a = M.actors[pid];
     if (!a) return;
     const no = (t) => R.toast(pid, t, 'bad');
-    if (m.a === 'spectate') { a.focus = m.target || null; return; }
+    if (m.a === 'spectate') { const t = M.actors[m.target]; a.focus = a.status !== 'alive' && t && t.kind === 'villager' && t.status === 'alive' ? t.id : null; return; }
     if (m.a === 'successor') return succession(R, pid, m.target);
     if (a.kind === 'emperor') return npc.emperorAct(R, a, m);
     if (a.status !== 'alive') return no(a.status === 'escaped' ? 'You have left the island.' : 'You are out of the game: you can only watch.');
@@ -203,7 +203,7 @@ export function act(R, pid, m) {
         case 'buy': return buy(R, a, m.item, m.from);
         case 'upgrade': return upgrade(R, a, m.item);
         case 'payTax': return npc.payTax(R, a);
-        case 'boat': return boat(R, a);
+        case 'boat': return boat(R, a, m.visit);
         case 'fire': return fire(R, a, m.target);
         case 'reload': {
             const g = GEAR[a.inv.gun];
@@ -413,22 +413,23 @@ function upgrade(R, a, key) {
     R.dirty();
     R.toast(a.id, `${u.name}: ${u.text}`, 'good');
 }
-function boat(R, a) {
-    const M = R.s.match, b = ECON.boat, no = (t) => R.toast(a.id, t, 'bad');
-    if (!M.npcs.npc_boatman) return no('There is no boat here.');
+// Escape (Prompt 6): ONE authoritative operation. Everything is validated first; then the fare is charged once,
+// the visit's single seat is claimed (the boatman leaves for everyone), the buyer leaves active play (movement,
+// job, errand, carried rice dropped where they stand), one announcement goes out, and the round-end rules run.
+function boat(R, a, visitId) {
+    const M = R.s.match, B = M.boat, no = (t) => R.toast(a.id, t, 'bad');
+    const v = B && B.visits.find((x) => x.state === 'here');
+    if (!v || (visitId && visitId !== v.id) || M.phase !== 'day') return no('The boat has already left.');
     if (!near(R, a, 'npc:npc_boatman')) return no('Move closer to the boatman.');
-    if (M.boatSeats <= 0) return no('The boat is full.');
-    if (M.up && M.up.stage === 'battle' && a.rebel) return no('Not in the middle of a battle.');
-    if (a.wallet < b.price) return no(`The boatman wants ${b.price} coins.`);
-    charge(R, a, b.price, 'A seat in the boat');
-    M.boatSeats--;
+    if (a.wallet < B.fare) return no(`You need ${B.fare - a.wallet} more coins for passage.`);
+    charge(R, a, B.fare, 'Passage off the island');
+    npc.closeVisit(R, v, 'sold');
+    v.buyer = a.id;
     dropAll(R, a);
-    a.status = 'escaped';
-    a.mx = a.mz = 0;
+    Object.assign(a, {status: 'escaped', mx: 0, mz: 0, busy: null, errand: null, job: null, mounted: false, violation: false});
     M.escaped.push({id: a.id, day: M.day});
     R.send(a.id, {type: 'cutscene', k: 'escape'});
-    R.news('A villager has disappeared from the island...', 'info', 'all');
-    if (M.boatSeats <= 0) npc.boatmanLeaves(R);
+    R.news(`${a.name} has escaped.`, 'big', 'all');
     R.dirty();
     R.checkEnd('The last villagers fled or fell: one remains.');
 }

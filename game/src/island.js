@@ -141,7 +141,7 @@ export const NPCS = {
 export const VISITORS = {               // appear only when their event is on
     npc_merchant: {x: -72, z: 52, name: 'Traveling merchant', role: 'merchant', color: 0x6a3a8a},
     npc_parade:   {x: -70, z: 45, name: 'Parade master', role: 'parade', color: 0xd04040},
-    npc_boatman:  {x: 166, z: 118, name: 'Boatman', role: 'boatman', color: 0x40505a},
+    npc_boatman:  {x: 166, z: 118, name: 'Boatman', role: 'boatman', color: 0x2a3036},
 };
 export const SPAWN = {
     villagers: (i) => ({x: HOME.square.x + Math.cos(i * 2.4) * (2.5 + i * 0.45), z: HOME.square.z + Math.sin(i * 2.4) * (2.5 + i * 0.45)}),
@@ -152,6 +152,16 @@ export const SPAWN = {
 };
 
 // guard posts: patrol waypoints (walkable), the post's view label
+// where the boatman may tie up for a visit: walkable shore spots off the main roads (snapped to free ground)
+export const BOAT_SPOTS = [
+    {x: -158, z: -68, name: 'the mill pond'},
+    {x: 26, z: 42, name: 'the river bank'},
+    {x: 6, z: -80, name: 'the north river bend'},
+    {x: 196, z: 18, name: 'the old dock'},
+    {x: 162, z: 112, name: 'the cove'},
+];
+// the hidden cove where the buyer's boat leaves from (private cinematic)
+export const COVE = {land: {x: 164, z: 117}, boat: {x: 172, z: 125}, sea: {x: 215, z: 175}};
 export const POSTS = [
     {id: 'gate', name: 'Village Gate', pts: [[-73, 24], [-56, 23]]},
     {id: 'mill', name: 'Mill Road', pts: [[-92, 2], [-120, -21]]},

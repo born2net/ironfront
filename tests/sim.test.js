@@ -17,8 +17,9 @@ function lobby(n, names) {
     for (let i = 0; i < n; i++) ids.push(R.join(names ? names[i] : 'P' + i, 'tok' + i).pid);
     return {R, ids};
 }
-function started(n, empIdx = 0) {
+function started(n, empIdx = 0, dev = null) {
     const {R, ids} = lobby(n);
+    if (dev) Object.assign(R.s.dev, dev);
     const emp = ids[empIdx];
     R.handle(emp, {type: 'act', a: 'willing', on: true});
     R.handle(ids[0], {type: 'act', a: 'appoint', target: emp});
@@ -34,6 +35,7 @@ const put = (R, pid, p) => Object.assign(R.s.match.actors[pid], {x: p.x, z: p.z}
 const run = (R, secs) => { for (let t = 0; t < secs; t += 0.05) R.step(0.05); };
 const toPhase = (R, phase) => { for (let i = 0; i < 20000 && R.s.match && R.s.match.phase !== phase && R.s.phase === 'match'; i++) R.step(0.05); };
 const toDay = (R, day) => { for (let i = 0; i < 200000 && R.s.phase === 'match' && R.s.match.day < day; i++) R.step(0.05); };
+const toBoat = (R) => { for (let i = 0; i < 40000 && R.s.phase === 'match' && !R.s.match.npcs.npc_boatman; i++) R.step(0.05); };
 const sacksAtMill = (R) => Object.values(R.s.match.sacks).filter((s) => s.state === 'world');
 function bank(R, pid) {             // carry one sack from the mill to the granary (teleporting the walk)
     const s = sacksAtMill(R)[0];
@@ -493,13 +495,14 @@ function toBattle(n, vols, g0) {
 // ================= Prompt 9: results, Play Again, escape, migration =================
 section('escape, results, Play Again, authority migration');
 {
-    const {R, emp, vill: [A, B], M, ids} = started(3);
-    toDay(R, 5);
+    const {R, emp, vill: [A, B], M, ids} = started(3, 0, {boat: 'fixed'});
+    toDay(R, 2);
+    toBoat(R);
     if (R.s.phase === 'match') {
-        ok(!!M.npcs.npc_boatman, 'boatman arrives on day 5');
+        ok(!!M.npcs.npc_boatman, 'boatman arrives on his planned day');
         M.actors[A].wallet = 200;
         put(R, A, {x: M.npcs.npc_boatman.x + 1, z: M.npcs.npc_boatman.z});
-        act(R, A, 'boat');
+        act(R, A, 'boat', {visit: M.npcs.npc_boatman.visit});
         ok(M.actors[A].status === 'escaped', 'boat seat bought: escaped');
         ok(R.s.phase === 'results' && R.s.result.faction === 'emperor' && R.s.result.survivor === B && R.s.result.escaped.includes(A), 'escape leaves one: Emperor wins, B Survivor, A escaped');
         const old = M.id;
@@ -524,7 +527,7 @@ section('escape, results, Play Again, authority migration');
         ok(r.pid === ids[2], 'players reclaim their identity after migration');
         run(R2, 1);
         ok(R2.s.match.t > M2.t, 'migrated clock continues');
-    } else ok(false, 'match ended before day 5');
+    } else ok(false, 'match ended before the boatman came');
 }
 {
     // several eliminated at once resolve as a group

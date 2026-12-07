@@ -2,6 +2,7 @@
 // crisis, movement, eliminations and results. Runs in ONE browser (the room's authority); its state is plain
 // JSON so another browser can take over the room from the last snapshot. No DOM, no three.js (node tests run it).
 import {TICK, SPEED, DAYS, PHASE, HAPPY, FOOD, CARDS, PALETTE, VILLAGER, REBEL, ECON, SHOP} from './rules.js';
+import {driveBots} from './bots.js';
 import {SPAWN, PALACE, inTown, inPalace, GATES} from './island.js';
 import {field, dist} from './physics.js';
 import * as npc from './simnpc.js';
@@ -14,17 +15,20 @@ export class Room {
         this.field = field();
         this.out = [];                 // [{to: pid | '*', m}] messages for the network layer
         this.dirtyT = 0;
+        this.botMem = {};              // test mode: what each computer player is doing (not part of the state)
         if (snap) { this.s = snap.s; this.auth = snap.auth || {}; this.restore(); return; }
         this.auth = {};                // pid -> token hash (for reconnects)
         this.s = {
             v: 1, code, phase: 'lobby', hostId: null, nextId: 1, players: {},
             sel: {emperorId: null, vote: null},
             matchSeq: 0, match: null, result: null,
-            dev: {speed: 1, hand: null, offer: false},
+            dev: {speed: 1, hand: null, offer: false, boat: null},
+            cfg: {boatVisits: ECON.boat.maxVisits},     // room settings (host)
         };
     }
     snapshot() { return {s: this.s, auth: this.auth}; }
     restore() {
+        this.s.cfg = this.s.cfg || {boatVisits: ECON.boat.maxVisits};
         const M = this.s.match;
         this.field.locked = new Set(M ? M.locked || [] : []);
         for (const p of Object.values(this.s.players)) p.connected = false;   // everyone reconnects to the new authority
@@ -155,6 +159,10 @@ export class Room {
                 break;
             case 'start':
                 return this.startMatch(pid);
+            case 'cfg':
+                if (!isHost) return err('Only the host changes room settings.');
+                if (a.boatVisits) s.cfg.boatVisits = Math.max(2, Math.min(3, +a.boatVisits || 3));
+                break;
             case 'dev':
                 if (!isHost) return err('Only the host changes developer settings.');
                 if (a.speed) s.dev.speed = Math.max(1, Math.min(30, +a.speed));
@@ -204,7 +212,7 @@ export class Room {
             orig: live.length - 1, happiness: HAPPY.start, laws: {travelBan: false},
             today: {}, flags: {unsecured: false, lostShipments: 0, shortage: [], nextShortage: []},
             hand: null, crisis: null, rice: {total: 0}, actors: {}, guards: {}, npcs: {}, sacks: {}, items: {},
-            up: null, news: [], newsId: 0, locked: [], nextId: 1, eliminated: [], escaped: [], boatSeats: ECON.boat.seats,
+            up: null, news: [], newsId: 0, locked: [], nextId: 1, eliminated: [], escaped: [], boat: null,
             stock: {meal: SHOP.meal.stock, strap: SHOP.strap.stock},
         };
         let i = 0;
@@ -216,6 +224,7 @@ export class Room {
         s.phase = 'match';
         s.result = null;
         npc.spawnGuards(this);
+        npc.scheduleBoat(this);
         play.spawnPracticeSacks(this);
         this.startDay(0);
         this.news(`Match ${M.id} begins. ${s.players[pid].name} rules from the palace.`, 'big');
@@ -239,7 +248,6 @@ export class Room {
         else if (d.kind === 'work') this.news('Day 1 - Work Day. Find a job in the square: the Smith at the forge or the Dispatcher by the main gate.', 'big');
         else if (d.kind === 'market') this.news('Day 4 - Market Day. The village stall is open all day: spend what you earned.', 'big');
         else if (d.kind === 'final') { this.news('Day 7 - the last day. The village may rise against the palace.', 'big'); play.startUprising(this, 'final'); }
-        if (d.day >= ECON.boat.fromDay && M.boatSeats > 0) npc.boatmanArrives(this);
         this.dirty();
     }
     dealHand() {
@@ -357,9 +365,11 @@ export class Room {
     step(dt) {
         const M = this.s.match;
         M.t += dt;
+        if (this.s.test) driveBots(this, dt);
         play.moveActors(this, dt);
         npc.update(this, dt);
         play.update(this, dt);
+        npc.updateBoat(this);
         if (M.phase === 'over') return;
         if (M.phase === 'interlude' || M.phase === 'final') { play.updateUprising(this, dt); return; }
         M.dayT += dt;
@@ -402,6 +412,7 @@ export class Room {
         if (M.phase === 'over') return;
         M.phase = 'over';
         s.phase = 'results';
+        if (M.boat) for (const v of M.boat.visits) if (v.state === 'here') npc.closeVisit(this, v, 'gone');
         const up = M.up;
         s.result = {
             matchId: M.id, faction: r.faction, reason: r.reason, survivor: r.survivor || null, day: M.day, duration: Math.round(M.t),
@@ -433,13 +444,14 @@ export class Room {
         p.lastSeen = now();
         if (m.type === 'act' && s.phase === 'lobby') return this.lobbyAct(pid, m);
         if (m.type === 'act' && m.a === 'again') return this.playAgain(pid);
-        if (m.type === 'act' && m.a === 'dev') return this.lobbyAct(pid, m);
+        if (m.type === 'act' && (m.a === 'dev' || m.a === 'cfg')) return this.lobbyAct(pid, m);
         const M = s.match;
         if (!M || s.phase !== 'match' || (m.mid && m.mid !== M.id)) return;    // stale actions from an old match are ignored
         if (m.type === 'input') return play.input(this, pid, m);
         if (m.type === 'act') {
             if (m.a === 'decree') return this.chooseDecrees(pid, m.major, m.mini);
             if (m.a === 'devSkip' && s.hostId === pid) { this.devSkip(); return; }
+            if (m.a === 'devBoat' && s.hostId === pid) { npc.summonBoat(this, pid); return; }
             return play.act(this, pid, m);
         }
     }
@@ -461,11 +473,24 @@ export class Room {
         const isEmp = pid === M.emperorId;
         const hide = isEmp ? npc.hiddenFromEmperor(this) : null;
         const actors = {};
-        for (const [id, a] of Object.entries(M.actors)) actors[id] = hide && hide.has(id) ? {...a, x: null, z: null, hidden: true, carry: null} : a;
+        for (const [id, a] of Object.entries(M.actors)) {
+            let o = hide && hide.has(id) ? {...a, x: null, z: null, hidden: true, carry: null} : a;
+            if (id !== pid) o = {...o, wallet: undefined, earned: undefined, ledger: undefined};     // wallets are private
+            actors[id] = o;
+        }
+        let npcs = M.npcs;
+        if (npcs.npc_boatman && !this.seesBoat(pid)) { npcs = {...npcs}; delete npcs.npc_boatman; }
         const hand = M.hand ? (isEmp ? M.hand : {done: M.hand.done, deadline: M.hand.deadline, chosen: M.hand.chosen}) : null;
         const up = M.up && play.upView(this, pid);
         const news = M.news.filter((n) => n.to === 'all' || n.to === pid || (n.to === 'villagers' && !isEmp) || (n.to === 'emperor' && isEmp));
-        return {...base, match: {...M, actors, hand, up, news, seed: undefined}};
+        return {...base, cfg: s.cfg, match: {...M, actors, hand, up, news, npcs, seed: undefined, boat: undefined}};
+    }
+    // the boatman is only known to villagers (or spectators through them) who come near him; never the Emperor
+    seesBoat(pid) {
+        const M = this.s.match, n = M && M.npcs.npc_boatman, a = M && M.actors[pid];
+        if (!n || !a || a.kind !== 'villager') return false;
+        const f = a.status === 'alive' ? a : M.actors[a.focus];
+        return !!f && f.status === 'alive' && f.x !== null && dist(f, n) < ECON.boat.hear;
     }
     // compact positions, culled around what the player is looking at
     positions(pid, focus) {
@@ -477,7 +502,8 @@ export class Room {
             if (a.id === pid || near(a)) out.push([a.id, +a.x.toFixed(2), +a.z.toFixed(2), +a.dir.toFixed(2), a.mx || a.mz ? 1 : 0]);
         }
         for (const g of Object.values(M.guards)) if (g.hp > 0 && near(g)) out.push([g.id, +g.x.toFixed(2), +g.z.toFixed(2), +g.dir.toFixed(2), g.moving ? 1 : 0]);
-        for (const n of Object.values(M.npcs)) if (near(n)) out.push([n.id, +n.x.toFixed(2), +n.z.toFixed(2), +n.dir.toFixed(2), n.moving ? 1 : 0]);
+        const boat = this.seesBoat(pid);
+        for (const n of Object.values(M.npcs)) if (near(n) && (n.id !== 'npc_boatman' || boat)) out.push([n.id, +n.x.toFixed(2), +n.z.toFixed(2), +n.dir.toFixed(2), n.moving ? 1 : 0]);
         return out;
     }
 }

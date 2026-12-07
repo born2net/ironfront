@@ -40,6 +40,8 @@
     .code { font: 700 30px Consolas, monospace; letter-spacing: 8px; color: #fff3cc; background: #1d140c; padding: 4px 14px; border-radius: 6px; border: 1px dashed var(--gold); user-select: all; }
     #lobbyMsg { min-height: 20px; color: #ffb090; }
     #lobbyNote { min-height: 18px; color: var(--gold); font-size: 13px; }
+    .testbox { margin-top: 16px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 6px; background: rgba(0,0,0,0.2); }
+    select { font: inherit; background: #1d140c; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; }
     details { margin-top: 10px; font-size: 13px; color: var(--dim); }
 
     /* ---- the HUD ---- */
@@ -129,6 +131,12 @@
                 <input id="joincode" maxlength="5" placeholder="CODE" style="width:90px;text-transform:uppercase;letter-spacing:4px">
                 <button id="join">Join</button></div>
             <div class="muted">Pure peer-to-peer: the room lives in the host's browser. Share the 5-letter code with your friends.</div>
+            <div class="testbox">
+                <div><b>Test mode</b> <span class="muted">· play right away against computer players, no room needed</span></div>
+                <div class="row"><button class="gold" data-do="test" data-role="villager">Test as a villager</button>
+                    <button data-do="test" data-role="emperor">Test as the Emperor</button>
+                    <label class="muted">computer players <select id="botcount"><option>3</option><option selected>5</option><option>8</option><option>12</option></select></label></div>
+            </div>
         </div>
         <div id="room" class="hidden">
             <div class="row" style="justify-content:space-between"><div>Room code <span class="code" id="roomcode"></span></div><button class="small" id="leave">Leave</button></div>
