@@ -135,15 +135,16 @@ export class Net {
         this.name = name; this.testRole = role;
         await this.host(newCode(), null);
         const R = this.room;
-        R.s.test = true;
         this.pid = R.join(name, await hash(this.token)).pid;
         for (let i = 0; i < bots; i++) R.s.players[R.join(BOT_NAMES[i % BOT_NAMES.length], 'bot' + i).pid].bot = true;
         this.testStart();
+        R.s.test = true;          // only now: the auto-restart in flush() must not fire while the room is being set up
         return this.code;
     }
     testStart() {
         const R = this.room, s = R.s, A = (pid, m) => R.handle(pid, {type: 'act', ...m});
         const bots = Object.values(s.players).filter((p) => p.bot);
+        if (s.phase !== 'lobby' || !bots.length) { this.restarting = false; return; }
         const emp = this.testRole === 'emperor' ? this.pid : bots[0].id;
         A(emp, {a: 'willing', on: true});
         A(this.pid, {a: 'appoint', target: emp});

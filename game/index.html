@@ -104,6 +104,12 @@
     #results table { width: 100%; border-collapse: collapse; margin: 10px 0; }
     #results td { padding: 5px 8px; border-bottom: 1px solid rgba(107,84,53,0.5); font-size: 14px; }
     #cutscene canvas { width: 100%; border-radius: 6px; display: block; }
+    #tip { position: fixed; z-index: 8; pointer-events: none; padding: 2px 8px; font-size: 12.5px; border-radius: 3px; background: rgba(20,14,9,0.85); border: 1px solid var(--line); color: #fff3cc; white-space: nowrap; }
+    #cutscene.cine { top: auto; bottom: 34px; transform: translateX(-50%); width: min(620px, 92vw); display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 10px 16px; }
+    #caption { font-size: 16px; color: #fff3cc; letter-spacing: 0.5px; }
+    #results.side { left: 24px; transform: translateY(-50%); width: min(520px, 46vw); }
+    .devbar { display: inline-flex; gap: 4px; align-items: center; padding: 3px 8px; border-radius: 4px; background: rgba(0,0,0,0.55); font-size: 12px; }
+    .shortfall { color: #ff9a80; }
     #spectate { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 12px; display: flex; gap: 8px; align-items: center; }
     #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 40; background: #120d09; color: var(--gold); letter-spacing: 6px; font-size: 22px; }
     #ver { position: fixed; right: 8px; bottom: 6px; z-index: 41; font: 11px Consolas, monospace; color: #7a6a50; }
@@ -159,6 +165,7 @@
     <canvas id="minimap" width="200" height="168"></canvas>
     <div id="toasts"></div>
     <div id="hint" class="panel hidden"></div>
+    <div id="tip" class="hidden"></div>
     <div id="actions"></div>
     <div id="news" class="panel"></div>
     <div id="help" class="panel"></div>

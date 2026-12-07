@@ -73,7 +73,10 @@ export function renderLobby(v, me, mode) {
     set('myctl', `<label><input type="checkbox" data-do="willing" ${mine.willing ? 'checked' : ''}> I would like to be the Emperor</label>
         <button data-do="lobby" data-a="ready" data-on="${mine.ready ? '' : '1'}" class="${mine.ready ? '' : 'gold'}">${mine.ready ? 'Not ready' : 'I\'m ready'}</button>`);
     set('hostctl', isHost ? (vote ? (vote.tie ? '<span class="muted">The vote is tied: choose one of the tied players above.</span>' : `<button data-do="lobby" data-a="closeVote">Close the vote</button> <span class="muted">${Object.keys(vote.ballots).length}/${ps.filter((p) => p.connected).length} voted</span>`)
-        : '<button data-do="lobby" data-a="openVote">Open a vote for Emperor</button> <span class="muted">or appoint a volunteer above</span>') : '');
+        : '<button data-do="lobby" data-a="openVote">Open a vote for Emperor</button> <span class="muted">or appoint a volunteer above</span>'
+          + ` <label class="muted">Boatman visits per round <select data-cfg="boat">${[2, 3].map((k) => `<option ${(v.cfg && v.cfg.boatVisits) === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>`) : '');
+    const cfgSel = $('hostctl').querySelector('[data-cfg="boat"]');
+    if (cfgSel) cfgSel.onchange = () => ui.on('cfg', {boatVisits: cfgSel.value});
     set('votectl', vote && !vote.tie ? '<span class="muted">Vote for one of the volunteers above. The vote closes when everyone has voted or the host closes it.</span>' : '');
     const live = ps.filter((p) => p.connected), waiting = live.filter((p) => !p.ready);
     let why = '';
@@ -88,14 +91,15 @@ export function renderLobby(v, me, mode) {
         const opt = (lot) => Object.entries(CARDS).filter(([, c]) => c.lot === lot).map(([k, c]) => `<option value="${k}">${c.name}</option>`).join('');
         const h = v.dev.hand || {};
         set('dev', `<div class="row">Clock speed <select data-dev="speed">${[1, 4, 10, 30].map((s) => `<option ${v.dev.speed === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
-            <label><input type="checkbox" data-dev="offer" ${v.dev.offer ? 'checked' : ''}> Force an uprising offer tonight</label></div>
+            <label><input type="checkbox" data-dev="offer" ${v.dev.offer ? 'checked' : ''}> Force an uprising offer tonight</label>
+            <label><input type="checkbox" data-dev="boat" ${v.dev.boat ? 'checked' : ''}> Fixed boatman plan (days 2-4, 20 s into the day)</label></div>
             <div class="row">Forced draw: <select data-dev="m0"><option value="">random</option>${opt('major')}</select><select data-dev="m1"><option value="">random</option>${opt('major')}</select>
             <select data-dev="n0"><option value="">random</option>${opt('mini')}</select><select data-dev="n1"><option value="">random</option>${opt('mini')}</select></div>
             <div class="muted">Current: speed x${v.dev.speed}${h.major ? `, majors ${h.major.join(' / ')}` : ''}${h.mini ? `, minis ${h.mini.join(' / ')}` : ''}. Mode: ${mode}.</div>`);
         for (const sel of $('dev').querySelectorAll('select, input')) sel.onchange = () => {
             const g = (k) => $('dev').querySelector(`[data-dev="${k}"]`).value;
             const hand = {major: [g('m0'), g('m1')].filter(Boolean), mini: [g('n0'), g('n1')].filter(Boolean)};
-            ui.on('lobby', {a: 'dev', speed: g('speed'), offer: $('dev').querySelector('[data-dev="offer"]').checked, hand: JSON.stringify(hand.major.length || hand.mini.length ? hand : null)});
+            ui.on('lobby', {a: 'dev', speed: g('speed'), offer: $('dev').querySelector('[data-dev="offer"]').checked, boat: $('dev').querySelector('[data-dev="boat"]').checked, hand: JSON.stringify(hand.major.length || hand.mini.length ? hand : null)});
         };
     }
 }
@@ -299,9 +303,17 @@ function renderDialog(v, me, L) {
         h = `<h2>Parade master</h2><p>"Carry a lantern from the cart to the village shrine: ${ECON.paradePay} coins each, until sundown. Your regular job waits for you."</p>
             ${a.errand ? '<p class="owned">You have an errand: ' + (a.errand.step ? 'bring the lantern to the shrine.' : 'take a lantern from the cart.') + '</p>' : '<button class="gold" data-do="act" data-a="errand">Take an errand</button>'} ${close}`;
     } else if (d.role === 'boatman') {
-        h = `<h2>The boatman</h2><p>"No questions. One seat off this island: <b>${ECON.boat.price} coins</b>. ${M.boatSeats} seat${M.boatSeats === 1 ? '' : 's'} left."</p>
-            <p class="muted">Escaping takes you out of the round for good - but you live.</p>${money}
-            <button class="gold" data-do="act" data-a="boat" ${a.wallet < ECON.boat.price || M.boatSeats <= 0 ? 'disabled' : ''}>Pay ${ECON.boat.price} and leave</button> ${close}`;
+        // the offer is private; opening it reserves nothing, and only Accept spends coins
+        const bm = M.npcs.npc_boatman;
+        if (!bm) h = `<h2>The boatman</h2><p>The boat has already left.</p><div class="row"><button data-do="close" data-id="dialog">Walk away</button></div>`;
+        else {
+            const fare = bm.fare, short = fare - a.wallet;
+            h = `<h2>The boatman</h2><p>"No questions asked. One seat, and I leave the moment it is paid. <b>${fare} coins</b>."</p>
+                <p><b>Leave the island and spectate the rest of this match.</b></p>
+                <div>Fare <b style="color:#ffe08a">${fare}</b> · your balance <b style="color:#ffe08a">${a.wallet}</b>${short > 0 ? ` · <span class="shortfall">you are ${short} coins short</span>` : ''}</div>
+                <div class="row"><button class="gold" data-do="act" data-a="boat" data-visit="${bm.visit}" ${short > 0 ? 'disabled' : ''}>Accept: pay ${fare} and leave</button>
+                <button data-do="close" data-id="dialog">Walk away</button></div>`;
+        }
     }
     set('dialog', h);
 }
@@ -381,38 +393,4 @@ export function renderResults(v, me) {
     show('results', !ui.cutsceneOpen);
 }
 
-// ---------------- the escape gag ----------------
-export function cutscene(done) {
-    ui.cutsceneOpen = true;
-    show('cutscene', true);
-    $('cutscene').innerHTML = '<h2>Away from the island</h2><canvas width="640" height="300"></canvas><div class="row"><button class="gold" data-do="endCut">Continue</button></div>';
-    const g = $('cutscene').querySelector('canvas').getContext('2d');
-    const t0 = performance.now();
-    const draw = () => {
-        if (!ui.cutsceneOpen) return;
-        const t = (performance.now() - t0) / 1000;
-        g.fillStyle = '#f6c27a'; g.fillRect(0, 0, 640, 300);
-        g.fillStyle = '#e9a050'; g.beginPath(); g.arc(520, 90, 40, 0, 7); g.fill();
-        g.fillStyle = '#2c7f8a'; g.fillRect(0, 180, 640, 120);
-        // the tiny island with one palm
-        g.fillStyle = '#e0cf98'; g.beginPath(); g.ellipse(470, 190, 70, 16, 0, 0, 7); g.fill();
-        g.strokeStyle = '#6a5038'; g.lineWidth = 7; g.beginPath(); g.moveTo(470, 185); g.quadraticCurveTo(480, 130, 462, 95); g.stroke();
-        g.fillStyle = '#4a8a3a'; for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(462 + Math.cos(k) * 22, 95 + Math.sin(k) * 6, 28, 7, k, 0, 7); g.fill(); }
-        // the boat rows in, the passenger hops out, a coconut drops
-        const bx = Math.min(400, 40 + t * 90);
-        g.fillStyle = '#5a3a1a'; g.beginPath(); g.moveTo(bx - 40, 185); g.lineTo(bx + 40, 185); g.lineTo(bx + 28, 200); g.lineTo(bx - 28, 200); g.fill();
-        const out = t > 4.2;
-        const px = out ? 455 : bx, py = out ? 168 : 170;
-        g.fillStyle = '#3f7fbf'; g.fillRect(px - 6, py, 12, 16);
-        g.fillStyle = '#d9a77a'; g.beginPath(); g.arc(px, py - 5, 6, 0, 7); g.fill();
-        g.fillStyle = '#e6d29a'; g.beginPath(); g.moveTo(px - 12, py - 6); g.lineTo(px + 12, py - 6); g.lineTo(px, py - 16); g.fill();
-        if (t > 5) { const cy = Math.min(py - 16, 100 + (t - 5) ** 2 * 300); g.fillStyle = '#6a4a2a'; g.beginPath(); g.arc(px + 2, cy, 6, 0, 7); g.fill(); }
-        if (t > 5.6) { g.fillStyle = '#1d1206'; g.font = 'bold 20px Segoe UI'; g.fillText('BONK.', px - 30, py - 30); }
-        g.fillStyle = '#1d1206'; g.font = '16px Segoe UI';
-        g.fillText(t < 4 ? 'The boatman rows you away from the Emperor\'s island...' : t < 6.5 ? 'Freedom! A whole island, all to yourself.' : 'It is very small. But nobody here issues decrees.', 20, 30);
-        requestAnimationFrame(draw);
-    };
-    draw();
-    ui.endCut = () => { ui.cutsceneOpen = false; show('cutscene', false); done && done(); };
-}
 export {show, $};

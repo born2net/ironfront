@@ -228,7 +228,7 @@ export function buildWorld(scene) {
     inst(new THREE.IcosahedronGeometry(1, 0), M.leaf2, kinds.bush, (o, t) => { o.position.set(t.x, y(t) + 0.6, t.z); o.scale.set(t.s * 1.3, t.s * 0.8, t.s * 1.3); });
 
     return {
-        roofs, gateLeaves, anim, ground,
+        roofs, gateLeaves, anim, ground, boat,
         setGates(locked) { for (const [id, m] of Object.entries(gateLeaves)) m.visible = locked.includes(id); },
         update(t) { for (const f of anim) f(t); },
     };

@@ -31,6 +31,7 @@ game/               THE GAME (this folder is what gets deployed/served)
                     uprisings (offer, store, commander vote, battle, succession), disconnect/reconnect
   src/simnpc.js     guards (patrol/alert/chase/search AI, Emperor watch/control), visitors (merchant, parade,
                     boatman), thieves, tax collection, palace defenders
+  src/bots.js       computer players for test mode (act only through Room.handle, like a human)
   src/net.js        Net: create/join a room, PeerJS or ?net=local transport, authority host loop (ticks, views,
                     positions, snapshots), heartbeat, authority migration, refresh recovery
   src/scene.js      builds the 3D island from island.js (terrain, water, walls, gates, buildings, roofs, trees,
@@ -53,6 +54,8 @@ _work/              LOCAL ONLY, gitignored: scratch
   (ES modules do not load from `file://`). Python's server caches loosely: hard-reload (Ctrl+Shift+R) after edits.
 - `npm test`: the rules suite (lobby, rice, crises, decrees, guards, thieves, jobs, market, tax, gear, uprisings,
   succession, escape, results, Play Again, migration, capacity). Run it after every rules change.
+- Test mode: the first screen's "Test as a villager / Emperor" buttons (or `?test=villager&bots=5`) run an
+  offline room with bots; the bottom bar has speed, skip phase and summon boatman.
 - URL switches: `?net=local` - rooms over BroadcastChannel between tabs of one browser (no network; use it for
   multi-tab testing); `?dev` - "skip phase" button for the host; `?room=CODE` - fills the join box.
 - Lobby "Developer settings" (host): clock speed x1/4/10/30, forced decree hand, force an uprising offer tonight.
@@ -94,6 +97,9 @@ _work/              LOCAL ONLY, gitignored: scratch
 - Uprising: after a day (1-6), chance `REBEL.offerChance(happiness)` if >= 2 villagers live; offer 20 s (>= 2
   volunteers), store 40 s, commander vote 20 s (tie: earliest joiner), battle 150 s from the village square.
   Defences scale with the original villager count and the day. Early defeat: survivors go home, round continues.
+- Boatman: 2-3 secret visits (host setting) on days 2-6 inside the working day, one seat each, fare
+  `ECON.boat.price`; seen only by villagers within `ECON.boat.hear`; purchase = simplay `boat()`; the departure
+  scene and the escaped player's island ending are client-only (main.js). Other players' wallets are not sent.
 
 ## Extending
 

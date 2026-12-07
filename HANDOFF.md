@@ -27,13 +27,58 @@ about status, decisions and what is left.
 | 3 | Rice: Mill sacks, carrying, granary delivery, food crisis with fair per-villager resolution | done, browser-tested (pickup, delivery, crisis loss -> elimination -> result) |
 | 4 | 7-day schedule, decree cards (2 major + 2 mini, pick 1+1, auto-pick), happiness | done, browser-tested (cards UI, confirm, effects) |
 | 5 | Guards: posts, sight/FOV/foliage, chase/search, Emperor watch/control, travel ban, thieves | done; watch/control browser-tested, AI and thieves covered by tests only |
-| 6 | **missing from the pasted brief** | a minimal boatman escape stands in (Day 5+, 150 coins, 2 seats, cutscene), browser-tested; see Open questions |
+| 6 | Boatman escape, private departure scene, spectating | done; rules by tests (race, rice, expiry, cap, two rooms), offer/scene/spectate/island ending browser-tested in test mode |
 | 7 | Jobs (Blacksmith, Courier), wallets, Market Day stall, Village Parade, tax collection | done; smith loop browser-tested end to end, the rest by tests |
 | 8 | Rebellion economy: merchant, store, guns, armour, ability, horse, pets, upgrades | done; store + purchases browser-tested |
 | 9 | Early/final uprisings, commander vote, succession, palace battle | done; offer/store/vote/battle/shooting browser-tested, succession by tests |
 | 10 | Results, Play Again, refresh/disconnect recovery, capacity, handoff | done; refresh + host migration browser-tested; this file |
 
-`npm test`: 127 checks, all passing. Capacity (simulated): 31 players, 0.04 ms per tick, 29 KB full state.
+`npm test`: 165 checks, all passing. Capacity (simulated): 31 players, 0.04 ms per tick, 29 KB full state.
+
+## The boatman (Prompt 6)
+
+- **Visits.** At match start the room plans its visits from the seeded rng: 2 or 3 (the host's lobby setting
+  "Boatman visits per round", default 3; about one room in three gets one fewer), on distinct days among 2-6,
+  each inside the working day: from 10 s after the morning decrees up to 2 s before the dusk settlement, staying
+  `ECON.boat.stay` = 90 s at one of five reachable shore spots (`BOAT_SPOTS`, 24-71 s on foot from the square).
+  Never on Day 1, Day 7, during decrees, dusk, an uprising or the results. A visit counts when he arrives,
+  bought or not. When the phase changes or the match ends the offer closes for everyone.
+- **Secrecy.** The plan (`M.boat`) is never sent to players. A villager sees the boatman only within
+  `ECON.boat.hear` = 45 units of themselves (a spectator: of the villager they watch); the Emperor never does,
+  and there is no news about him. Other players' wallets are no longer sent to anyone.
+- **Fare: 250 coins, fixed.** Measured with bots at human click pace (one action every 1.5-2.5 s) forging
+  nonstop: 84-144 coins after Day 1, 168-264 after Day 2, 276-444 after Day 3. 250 = about 21 forge batches
+  (12 coins each) or about 10 Mill parcels (26 coins, ~60 s round trip): roughly two full working days, so a
+  saver who also hauls rice and pays the tax can afford it by Day 4-5.
+- **Purchase.** Clicking the boatman opens a private offer (fare, balance, "Leave the island and spectate the
+  rest of this match.", Accept / Walk away; the shortfall if short). Opening it reserves nothing. Accept sends
+  `{a:'boat', visit}`; the authority checks the visit is here and is the one offered, the phase, reach and
+  money, then in one step charges once, marks the seat sold (he leaves for everyone), drops a carried sack where
+  the buyer stood, stops their job/errand/movement, marks them Escaped, announces "<name> has escaped." once and
+  runs the end-of-round check (one active villager left of several: the Emperor wins, that villager is the
+  Survivor, the buyer keeps Escaped). A second, stale or expired accept gets "The boat has already left." and
+  keeps every coin. The original villager count is kept for rebellion difficulty.
+- **Departure scene.** Only the buyer receives it. It is local (the purchase is already committed): their own
+  character at the hidden cove (not on the map), the rowboat, the boatman, pulling out to sea, with Skip. Then
+  they spectate living villagers (Q / E); if the escape ended the round, the results come after it.
+- **Results.** Escaped players see their own character in a victory pose on a tiny island barely bigger than
+  the rowboat, beside the results panel; everyone else sees the normal results.
+- **Tests run.** Node: plan bounds over 20 rooms, room cap setting (host only), visibility (near / far /
+  Emperor), wallets hidden, shortfall, two accepts (one charge, one cutscene, one announcement, loser keeps
+  coins), spectator limits, escape while carrying rice (sack dropped, recovered and counted once), expiry with
+  the offer open, a stale accept, dusk closing an offer, the 3-of-3 cap, last-villager result, a second room
+  with its own cap and boatman. Headless: 12 full bot matches, sold seats always equal escapes, no exceptions.
+  Browser (test mode): hover label, offer with shortfall, Accept, departure scene, Skip, spectating, the island
+  ending, Play Again.
+
+## Test mode
+
+The first screen has "Test as a villager" / "Test as the Emperor" (and a number of computer players). It starts a
+round at once in an offline room (no network) with bots that work, carry rice, pay tax, sometimes take the
+boatman, join uprisings and fight. The bar at the bottom sets the clock speed (x1/4/10/30), skips a phase and
+summons the boatman (the next planned visit comes now; the cap still holds). Play Again restarts a test round.
+URL shortcut: `?test=villager` or `?test=emperor`, `&bots=N`. The lobby's developer settings also have "Fixed
+boatman plan" (days 2-4, 20 s into the day) for repeatable multi-tab tests.
 
 ## Fixed during browser testing (worth knowing)
 
@@ -52,6 +97,10 @@ about status, decisions and what is left.
 
 - **Trust:** the host's browser is the authority, so a determined host can cheat (edit state in the console).
   Fine for friends; not for public matchmaking. A real fix needs a server (release two).
+  The same goes for secrets: the authority, and the next player in line (who receives the 1 s migration
+  snapshot), hold the full state, including the boatman's visit plan and every wallet, and could read them
+  in devtools. Views sent to everyone else are filtered. The dev/test buttons (skip, summon boatman) are
+  host-only, and the host already holds everything.
 - **Networks:** WebRTC without a TURN relay fails on some strict corporate / mobile NATs. PeerJS's public
   signalling server is a dependency with no SLA. Self-hosting PeerServer + a TURN server would fix both, but is
   server capability.
@@ -74,7 +123,7 @@ map in `island.js`; models in `people.js` / `scene.js`. Add a test in `tests/sim
 
 ## Open questions for the owner
 
-1. Deploy this branch to dev/production? It replaces the live RTS game (I did not deploy it).
+1. Not browser-tested with several real people yet: two humans accepting at the same moment (covered by tests).
 2. Commit / merge `shalev`? (Nothing was committed.)
-3. What was Prompt 6? The boatman escape is a placeholder.
+3. Prompt 6 is now built from the brief you sent; is a fare of 250 (about two working days) right?
 4. Is depending on the public PeerJS signalling server acceptable for release one?

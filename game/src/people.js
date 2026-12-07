@@ -32,12 +32,12 @@ function tag(text, color = '#fff') {
 }
 export function textSprite(text, color) { return tag(text, color); }
 
-// kind: villager | emperor | guard | npc | thief | defender
+// kind: villager | emperor | guard | npc | thief | defender | boatman
 export function makePerson(kind, color = 0x3f7fbf, name = '') {
     const g = new THREE.Group();
     const body = new THREE.Group();
     g.add(body);
-    const tunicC = kind === 'emperor' ? 0xe8b020 : kind === 'guard' || kind === 'defender' ? 0xa82a20 : kind === 'thief' ? 0x2a2a30 : color;
+    const tunicC = kind === 'boatman' ? 0x262b30 : kind === 'emperor' ? 0xe8b020 : kind === 'guard' || kind === 'defender' ? 0xa82a20 : kind === 'thief' ? 0x2a2a30 : color;
     const pantsC = kind === 'emperor' ? 0xb88a10 : kind === 'thief' ? 0x1a1a1a : kind === 'guard' || kind === 'defender' ? 0x2a2a2a : 0x2c2620;
     const legs = [], arms = [];
     for (const s of [-1, 1]) {
@@ -49,7 +49,7 @@ export function makePerson(kind, color = 0x3f7fbf, name = '') {
         part(new THREE.SphereGeometry(0.09, 6, 4), m(SKIN), 0, -0.7, 0, arm);
         body.add(arm); arms.push(arm);
     }
-    const robe = kind === 'emperor';
+    const robe = kind === 'emperor' || kind === 'boatman';
     part(robe ? new THREE.CylinderGeometry(0.32, 0.55, 1.15, 8) : new THREE.CylinderGeometry(0.3, 0.34, 0.8, 8), m(tunicC), 0, robe ? 1.05 : 1.25, 0, body);
     part(new THREE.SphereGeometry(0.23, 10, 8), m(SKIN), 0, 1.85, 0, body);
     // hats
@@ -63,6 +63,15 @@ export function makePerson(kind, color = 0x3f7fbf, name = '') {
     } else if (kind === 'emperor') {
         part(new THREE.CylinderGeometry(0.25, 0.28, 0.32, 10), m(0xf0c030, {metalness: 0.5, roughness: 0.35}), 0, 2.12, 0, body);
         part(new THREE.BoxGeometry(0.9, 0.06, 0.12), m(0xf0c030, {metalness: 0.5}), 0, 2.2, -0.05, body);
+    } else if (kind === 'boatman') {
+        // the shady boatman: a wide flat hat, a long dark cloak, a tall oar and a lantern - readable from far away
+        part(new THREE.ConeGeometry(0.95, 0.26, 18), m(0x3b3222), 0, 2.08, 0, body);
+        part(new THREE.CylinderGeometry(0.42, 0.62, 1.5, 10), m(0x1d2125), 0, 1.0, -0.04, body);
+        const oar = part(new THREE.CylinderGeometry(0.035, 0.035, 3.6, 6), m(0x7a5a32), 0, 0, 0, arms[1]);
+        oar.position.set(0.05, 0.6, 0.12);
+        part(new THREE.BoxGeometry(0.06, 0.7, 0.26), m(0x7a5a32), 0, 1.9, 0, oar);
+        const lamp = part(new THREE.SphereGeometry(0.16, 8, 6), m(0xffc860, {emissive: 0xffa020, emissiveIntensity: 1.6}), 0, -0.95, 0.15, arms[0]);
+        lamp.castShadow = false;
     } else if (kind === 'thief') part(new THREE.BoxGeometry(0.48, 0.16, 0.48), m(0x111111), 0, 1.86, 0.06, body);
     if (kind === 'npc') part(new THREE.BoxGeometry(0.62, 0.12, 0.05), m(color), 0, 1.4, 0.32, body);
     // carried things

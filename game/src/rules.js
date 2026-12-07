@@ -64,9 +64,11 @@ export const ECON = {
     paradePay: 20,
     tax: {start: 10, step: 5, every: 40, exitMul: 2},
     // the boatman (Prompt 6): a few secret visits per round, ONE seat each, a fixed fare for the whole match.
-    // fare 150 = 13 forge batches (12 coins / ~20 s) or 6 Mill parcels (26 coins / ~60 s): a dedicated saver
-    // has it by day 3-4 (see HANDOFF.md for the measured numbers)
-    boat: {price: 150, maxVisits: 3, stay: 90, days: [2, 3, 4, 5, 6], hear: 45},
+    // Measured (bots at human click pace, ~1.5-2.5 s per action, forging nonstop): 84-144 coins after day 1,
+    // 168-264 after day 2, 276-444 after day 3. Fare 250 = ~21 forge batches (12 coins each) or ~10 Mill parcels
+    // (26 coins, ~60 s round trip): about two full working days, so a saver who also hauls rice and pays tax
+    // affords it around day 4-5. See HANDOFF.md.
+    boat: {price: 250, maxVisits: 3, stay: 90, days: [2, 3, 4, 5, 6], hear: 45},
 };
 export const SHOP = {
     meal:  {name: 'Bowl of phở', price: 5, heal: 40, stock: 6, text: 'Restores 40 health'},

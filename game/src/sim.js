@@ -168,6 +168,7 @@ export class Room {
                 if (a.speed) s.dev.speed = Math.max(1, Math.min(30, +a.speed));
                 if ('hand' in a) s.dev.hand = a.hand;
                 if ('offer' in a) s.dev.offer = !!a.offer;
+                if ('boat' in a) s.dev.boat = a.boat ? 'fixed' : null;
                 break;
             default: return false;
         }
@@ -225,6 +226,7 @@ export class Room {
         s.result = null;
         npc.spawnGuards(this);
         npc.scheduleBoat(this);
+        this.botMem = {};
         play.spawnPracticeSacks(this);
         this.startDay(0);
         this.news(`Match ${M.id} begins. ${s.players[pid].name} rules from the palace.`, 'big');
@@ -468,7 +470,7 @@ export class Room {
     view(pid) {
         const s = this.s, M = s.match;
         const players = s.players;
-        const base = {code: s.code, phase: s.phase, hostId: s.hostId, players, sel: s.sel, dev: s.dev, result: s.result, lobbyNote: s.lobbyNote, matchSeq: s.matchSeq};
+        const base = {code: s.code, phase: s.phase, hostId: s.hostId, players, sel: s.sel, dev: s.dev, cfg: s.cfg, result: s.result, lobbyNote: s.lobbyNote, matchSeq: s.matchSeq};
         if (!M) return base;
         const isEmp = pid === M.emperorId;
         const hide = isEmp ? npc.hiddenFromEmperor(this) : null;
@@ -483,7 +485,7 @@ export class Room {
         const hand = M.hand ? (isEmp ? M.hand : {done: M.hand.done, deadline: M.hand.deadline, chosen: M.hand.chosen}) : null;
         const up = M.up && play.upView(this, pid);
         const news = M.news.filter((n) => n.to === 'all' || n.to === pid || (n.to === 'villagers' && !isEmp) || (n.to === 'emperor' && isEmp));
-        return {...base, cfg: s.cfg, match: {...M, actors, hand, up, news, npcs, seed: undefined, boat: undefined}};
+        return {...base, match: {...M, actors, hand, up, news, npcs, seed: undefined, boat: undefined}};
     }
     // the boatman is only known to villagers (or spectators through them) who come near him; never the Emperor
     seesBoat(pid) {

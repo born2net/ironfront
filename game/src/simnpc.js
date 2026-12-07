@@ -312,7 +312,7 @@ export function summonBoat(R, pid) {
     if (B.visits.some((v) => v.state === 'here')) return no('The boatman is already on the island.');
     const v = B.visits.find((x) => x.state === 'pending');
     if (!v) return no(`No boatman visits left this round (${B.count} of at most ${B.max} came).`);
-    if (M.phase !== 'day') return no('He only comes during the working day: skip to the day first.');
+    if (M.phase !== 'day' || M.len - PHASE.dusk - M.dayT < 20) return no('He only comes during the working day, with time to spare: skip to the next day first.');
     const me = M.actors[pid], focus = me && me.kind === 'villager' && me.status === 'alive' ? me : M.actors[Object.keys(M.actors).find((id) => M.actors[id].kind === 'villager' && M.actors[id].status === 'alive')];
     const sp = focus ? BOAT_SPOTS.reduce((p, q) => dist(q, focus) < dist(p, focus) ? q : p) : BOAT_SPOTS[0];
     const f = R.field.freeSpot(sp.x, sp.z);

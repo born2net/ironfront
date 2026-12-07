@@ -500,7 +500,7 @@ section('escape, results, Play Again, authority migration');
     toBoat(R);
     if (R.s.phase === 'match') {
         ok(!!M.npcs.npc_boatman, 'boatman arrives on his planned day');
-        M.actors[A].wallet = 200;
+        M.actors[A].wallet = ECON.boat.price + 50;
         put(R, A, {x: M.npcs.npc_boatman.x + 1, z: M.npcs.npc_boatman.z});
         act(R, A, 'boat', {visit: M.npcs.npc_boatman.visit});
         ok(M.actors[A].status === 'escaped', 'boat seat bought: escaped');
@@ -558,6 +558,127 @@ section('two-player room: a lone villager plays on');
     ok(R.s.phase === 'match' && !R.s.match.up, 'no early uprising offer with fewer than two villagers');
     R.eliminate(vill[0], 'test'); R.checkEnd();
     ok(R.s.phase === 'results' && R.s.result.faction === 'emperor', 'Emperor wins when the last villager falls');
+}
+// ================= Prompt 6: the boatman, escape, spectators =================
+section('boatman: schedule, privacy, offer, races, rice, expiry, spectators, two rooms');
+{
+    // the plan: 2-3 secret visits on days 2-6 inside the working day, cap per room
+    for (let k = 0; k < 20; k++) {
+        const {M} = started(4);
+        const B = M.boat;
+        const okDays = B.visits.every((v) => v.day >= 2 && v.day <= 6 && v.at >= PHASE.morning && v.until <= DAYS[v.day - 1].len - PHASE.dusk);
+        if (!(B.visits.length >= 2 && B.visits.length <= 3 && okDays && new Set(B.visits.map((v) => v.day)).size === B.visits.length)) { ok(false, 'boat plan within the rules'); break; }
+        if (k === 19) ok(true, 'boat plans: 2-3 visits, days 2-6, inside the working day, distinct days (20 rooms)');
+    }
+    {
+        const {R} = lobby(3);
+        R.handle('p1', {type: 'act', a: 'cfg', boatVisits: 2});
+        ok(R.s.cfg.boatVisits === 2, 'host sets the room cap to 2');
+        R.handle('p2', {type: 'act', a: 'cfg', boatVisits: 3});
+        ok(R.s.cfg.boatVisits === 2, 'only the host changes the cap');
+    }
+    // A: discover, inspect, insufficient funds, walk away
+    const {R, emp, vill: [A, B, C, D], M} = started(5, 0, {boat: 'fixed'});
+    ok(M.boat.visits.map((v) => v.day).join() === '2,3,4' && M.boat.count === 0, 'fixed dev plan: days 2, 3, 4');
+    const v0 = R.view(A).match;
+    ok(v0.boat === undefined, 'the visit plan is never sent to players');
+    toDay(R, 2);
+    toBoat(R);
+    const bm = M.npcs.npc_boatman;
+    ok(bm && M.boat.count === 1 && M.phase === 'day', 'he arrives during the working day; the visit counts on arrival');
+    put(R, A, {x: bm.x + 1.5, z: bm.z});
+    put(R, B, {x: bm.x - 1.5, z: bm.z});
+    put(R, C, {x: bm.x + 80, z: bm.z});
+    ok(!!R.view(A).match.npcs.npc_boatman, 'a villager next to him sees him');
+    ok(!R.view(C).match.npcs.npc_boatman && !R.positions(C, M.actors[C]).some((p) => p[0] === 'npc_boatman'), 'a far villager does not');
+    ok(!R.view(emp).match.npcs.npc_boatman, 'the Emperor never does');
+    ok(R.view(A).match.actors[B].wallet === undefined && R.view(A).match.actors[A].wallet !== undefined, 'other wallets are private');
+    const F = ECON.boat.price;
+    M.actors[A].wallet = F - 50;
+    R.out.length = 0;
+    act(R, A, 'boat', {visit: bm.visit});
+    ok(M.actors[A].wallet === F - 50 && M.actors[A].status === 'alive' && M.npcs.npc_boatman, 'short of the fare: no charge, seat still open');
+    ok(/50 more coins/.test(lastToast(R, A)), 'the shortfall is shown');
+    // B: two funded villagers accept together: exactly one gets the seat
+    M.actors[A].wallet = F + 50; M.actors[B].wallet = F + 30;
+    R.out.length = 0;
+    act(R, A, 'boat', {visit: bm.visit});
+    act(R, B, 'boat', {visit: bm.visit});
+    ok(M.actors[A].status === 'escaped' && M.actors[A].wallet === 50, 'first accept: escaped, charged once');
+    ok(M.actors[B].status === 'alive' && M.actors[B].wallet === F + 30, 'second accept: keeps every coin');
+    ok(lastToast(R, B) === 'The boat has already left.', 'second buyer told the boat has left');
+    ok(R.out.filter((o) => o.m.type === 'cutscene').length === 1 && R.out.find((o) => o.m.type === 'cutscene').to === A, 'one cinematic, for the buyer only');
+    ok(M.news.filter((n) => n.text === `${M.actors[A].name} has escaped.`).length === 1, 'one announcement');
+    ok(!M.npcs.npc_boatman && M.boat.visits[0].state === 'sold' && M.boat.visits[0].buyer === A, 'the seat is claimed and the boatman leaves');
+    // E: spectators can only watch living villagers and cannot act
+    act(R, A, 'spectate', {target: emp});
+    ok(M.actors[A].focus === null, 'a spectator cannot follow the Emperor');
+    act(R, A, 'spectate', {target: B});
+    ok(M.actors[A].focus === B, 'a spectator follows a living villager');
+    const x0 = M.actors[A].x;
+    R.handle(A, {type: 'input', mx: 1, mz: 0, mid: M.id}); run(R, 1);
+    act(R, A, 'use', {target: 'st:granary'}); act(R, A, 'takeJob', {job: 'smith'});
+    ok(M.actors[A].x === x0 && !M.actors[A].job && M.actors[A].wallet === 50, 'a spectator cannot move, work or earn');
+    ok(R.s.phase === 'match', 'three active villagers left: the match continues');
+    // C: escape while carrying rice; the sack is recovered once
+    toDay(R, 3);
+    toBoat(R);
+    const bm2 = M.npcs.npc_boatman;
+    if (bm2 && R.s.phase === 'match') {
+        const s0 = Object.values(M.sacks).find((k) => k.state === 'world');
+        put(R, B, {x: s0.x + 1, z: s0.z}); act(R, B, 'use', {target: s0.id});
+        ok(M.actors[B].carry === s0.id, 'B carries a sack');
+        put(R, B, {x: bm2.x + 1.5, z: bm2.z});
+        const total0 = M.rice.total, seats = M.boat.visits.filter((v) => v.state === 'sold').length;
+        act(R, B, 'boat', {visit: bm2.visit});
+        ok(M.actors[B].status === 'escaped' && M.sacks[s0.id].state === 'world' && !M.actors[B].carry, 'escaping drops the carried sack where they stood');
+        ok(M.boat.visits.filter((v) => v.state === 'sold').length === seats + 1, 'the seat changes once');
+        put(R, C, {x: M.sacks[s0.id].x + 1, z: M.sacks[s0.id].z}); act(R, C, 'use', {target: s0.id});
+        ok(M.actors[C].carry === s0.id, 'another villager recovers it');
+        put(R, C, {x: STATIONS.granary.x, z: STATIONS.granary.z - 1}); act(R, C, 'use', {target: 'st:granary'});
+        ok(M.rice.total === total0 + 1, 'the rice is counted once');
+        ok(R.s.phase === 'match', 'two active villagers left: the match continues');
+    } else ok(false, 'second visit missing');
+    // D: the third escape leaves one active villager -> Emperor wins, C Survivor, the buyers Escaped
+    toDay(R, 4); toBoat(R);
+    const bm3 = M.npcs.npc_boatman;
+    if (bm3) { M.actors[D].wallet = ECON.boat.price; put(R, D, {x: bm3.x + 1.5, z: bm3.z}); act(R, D, 'boat', {visit: bm3.visit}); }
+    ok(R.s.phase === 'results' && R.s.result.faction === 'emperor' && R.s.result.survivor === C && [A, B, D].every((x) => R.s.result.escaped.includes(x)), 'last villager: Emperor wins, Survivor, buyers Escaped');
+    ok(M.orig === 4 && M.actors[D].wallet === 0, 'the original villager count is kept; the exact fare was enough');
+}
+{
+    // D: a visit expiring while the dialogue is open, a stale accept afterwards
+    const {R, vill: [A], M} = started(4, 0, {boat: 'fixed'});
+    toDay(R, 2); toBoat(R);
+    const bm = M.npcs.npc_boatman, id = bm.visit;
+    put(R, A, {x: bm.x + 1.5, z: bm.z});
+    M.actors[A].wallet = ECON.boat.price + 100;
+    for (let i = 0; i < 4000 && M.npcs.npc_boatman; i++) R.step(0.05);
+    ok(!M.npcs.npc_boatman && M.boat.visits[0].state === 'gone' && M.phase === 'day', 'the visit ends on time, unclaimed');
+    act(R, A, 'boat', {visit: id});
+    ok(M.actors[A].wallet === ECON.boat.price + 100 && M.actors[A].status === 'alive' && lastToast(R, A) === 'The boat has already left.', 'a stale offer charges nothing');
+    ok(M.boat.count === 1, 'the unclaimed visit still counts');
+    // a phase change closes an open offer cleanly
+    toDay(R, 3); toBoat(R);
+    ok(!!M.npcs.npc_boatman, 'second visit');
+    R.devSkip();
+    ok(!M.npcs.npc_boatman && M.boat.visits[1].state === 'gone', 'dusk arrives: the offer closes cleanly');
+    // cap: every planned visit used, summon refuses more
+    toDay(R, 4); toBoat(R);
+    R.devSkip(); toDay(R, 5);
+    if (R.s.phase === 'match') { toPhase(R, 'day'); R.handle(R.s.hostId, {type: 'act', a: 'devBoat', mid: M.id}); ok(M.boat.count === 3 && !M.npcs.npc_boatman, 'the room cap holds (3 of 3, summon refused)'); }
+    // F: a second room is independent
+    const L2 = lobby(4);
+    L2.R.handle('p1', {type: 'act', a: 'cfg', boatVisits: 2});
+    L2.R.s.dev.boat = 'fixed';
+    L2.R.handle('p1', {type: 'act', a: 'willing', on: true}); L2.R.handle('p1', {type: 'act', a: 'appoint', target: 'p1'});
+    for (const id of L2.ids) L2.R.handle(id, {type: 'act', a: 'ready', on: true});
+    L2.R.handle('p1', {type: 'act', a: 'start'});
+    const M2 = L2.R.s.match;
+    ok(M2.boat.visits.length === 2 && M2.boat.count === 0 && M.boat.count === 3, 'a second room: its own cap (2) and its own count');
+    L2.R.s.dev.hand = {major: ['open_granary', 'village_parade'], mini: ['extend_market', 'lock_gates']};
+    toDay(L2.R, 2); toBoat(L2.R);
+    ok(!!M2.npcs.npc_boatman && !M.npcs.npc_boatman && !M.news.some((n) => n.text.includes('has escaped')), 'one room boatman never shows in the other');
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

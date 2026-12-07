@@ -1,6 +1,6 @@
 {
   "name": "ironfront",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "IRON FRONT - a peer-to-peer multiplayer browser game: the Emperor and the village (three.js, no build step)",
   "license": "MIT",
   "private": true,

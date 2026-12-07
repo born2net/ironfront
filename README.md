@@ -36,8 +36,9 @@ walled **Palace** in the north east where the Emperor sits; and the roads betwee
   village wins. A failed early uprising sends the survivors home and the round goes on; on Day 7 comes the final
   rebellion.
 - **The end.** The village wins by defeating the Emperor. The Emperor wins by surviving the seven days, or when
-  only one villager is left (that villager is the round's **Survivor**). Anyone with enough coins can also try
-  the boatman, who rows you off the island for good... The results screen shows everyone's fate; the host can
+  only one villager is left (that villager is the round's **Survivor**). A few times a round a **boatman** quietly
+  appears somewhere on the shore, for a short while, with one seat: pay his fare and you leave the island for
+  good, then watch the rest of the round. The results screen shows everyone's fate; the host can
   start another round in the same room.
 
 ## Controls
@@ -63,6 +64,8 @@ Any static web server from the `game/` folder (ES modules do not load from `file
     # open http://127.0.0.1:8765/
 
 - `?net=local` - play several tabs of one browser against each other without the network (testing).
+- **Test mode:** "Test as a villager / the Emperor" on the first screen (or `?test=villager&bots=5`) starts a round
+  at once against computer players, with clock speed, skip-phase and summon-boatman buttons.
 - `?dev` - adds a "skip phase" button for the host. The lobby's developer settings (host) set the clock speed,
   force decree cards and force an uprising offer.
 - `npm test` (or `node tests/sim.test.js`) - runs the rules simulation tests (Node 20+).

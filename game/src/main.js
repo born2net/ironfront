@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import {buildWorld, heightAt} from './scene.js';
 import {makePerson, animatePerson, setHealth, makePet, makeSack} from './people.js';
 import {Net, cleanCode} from './net.js';
-import {ui, bindUI, renderLobby, renderHUD, renderResults, toast, statusBar, lobbyMsg, openDialog, closeDialog, openDecrees, openStore, cutscene, show, $} from './ui.js';
+import {ui, bindUI, renderLobby, renderHUD, renderResults, toast, statusBar, lobbyMsg, openDialog, closeDialog, openDecrees, openStore, show, $} from './ui.js';
 import {INTERACT, GEAR, fmtTime} from './rules.js';
-import {NPCS, STATIONS, inBox} from './island.js';
+import {NPCS, STATIONS, COVE, inBox} from './island.js';
 import {field} from './physics.js';
 import {speedOf} from './simplay.js';
 import {taxRate} from './simnpc.js';
@@ -43,7 +43,7 @@ scene.add(sun, sun.target);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 400);
 const CAM = new THREE.Vector3(0, 25, 18.5);       // fixed angle and distance: never rotated or zoomed by the mouse
 const camFocus = new THREE.Vector3(-65, 0, 50);
-function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; if (camera.view && camera.view.enabled) camera.clearViewOffset(); camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 resize();
 const world = buildWorld(scene);
@@ -83,7 +83,7 @@ const net = new Net({
         if (m.type === 'toast') { toast(m.text, m.kind); if (m.kind === 'bad') sfx.denied(); else if (m.kind === 'good') sfx.ready(); }
         else if (m.type === 'receipt') { toast(`${m.n > 0 ? '+' : ''}${m.n} coins · ${m.why} · balance ${m.wallet}`, 'coin'); sfx.credits(); }
         else if (m.type === 'fx') fxEvent(m);
-        else if (m.type === 'cutscene') cutscene(() => V && V.phase === 'results' && renderResults(V, me));
+        else if (m.type === 'cutscene') escapeScene(() => { if (V && V.phase === 'results') renderResults(V, me); });
         else if (m.type === 'store') { openStore(); sfx.objective(); }
     },
     status(text, kind) { statusBar(text, kind); },
@@ -100,13 +100,14 @@ bindUI(async (what, d) => {
         if (what === 'create') { lobbyMsg('Opening a room...'); await net.create(name()); lobbyMsg(''); }
         else if (what === 'test') { lobbyMsg('Starting a test round...'); await net.test(name(), d.role, +$('botcount').value || 5); lobbyMsg(''); }
         else if (what === 'speed') net.send({type: 'act', a: 'dev', speed: +d.speed});
+        else if (what === 'cfg') net.send({type: 'act', a: 'cfg', boatVisits: +d.boatVisits});
         else if (what === 'join') { lobbyMsg('Joining...'); await net.join(cleanCode($('joincode').value), name()); lobbyMsg(''); }
         else if (what === 'leave') { net.leave(); location.href = location.pathname + (net.mode === 'local' ? '?net=local' : ''); }
         else if (what === 'lobby') {
             const m = {type: 'act', a: d.a};
             if (d.target) m.target = d.target;
             if (d.a === 'ready') m.on = !!d.on;
-            if (d.a === 'dev') { m.speed = +d.speed; m.offer = d.offer === true || d.offer === 'true'; m.hand = d.hand ? JSON.parse(d.hand) : null; }
+            if (d.a === 'dev') { m.speed = +d.speed; m.offer = d.offer === true || d.offer === 'true'; m.boat = d.boat === true; m.hand = d.hand ? JSON.parse(d.hand) : null; }
             net.send(m);
         } else if (what === 'willing') net.send({type: 'act', a: 'willing', on: !(V && V.players[me] && V.players[me].willing)});
         else if (what === 'act') act(d.a, d);
@@ -125,7 +126,7 @@ bindUI(async (what, d) => {
 });
 function act(a, d = {}) {
     const m = {type: 'act', a, mid: V && V.match && V.match.id};
-    for (const k of ['target', 'job', 'route', 'item', 'from', 'guard', 'major', 'mini']) if (d[k]) m[k] = d[k];
+    for (const k of ['target', 'job', 'route', 'item', 'from', 'guard', 'major', 'mini', 'visit']) if (d[k]) m[k] = d[k];
     if ('on' in d) m.on = !!d.on;
     net.send(m);
 }
@@ -222,7 +223,7 @@ function sync() {
     }
     for (const n of Object.values(M.npcs)) {
         let e = ents.get(n.id);
-        if (!e) e = addEnt(n.id, 'npc', makePerson(n.kind === 'thief' ? 'thief' : 'npc', n.color || 0x666666, n.name.split(' ').slice(-1)[0]), n.x, n.z, {role: n.role, key: n.id});
+        if (!e) e = addEnt(n.id, 'npc', makePerson(n.kind === 'thief' ? 'thief' : n.role === 'boatman' ? 'boatman' : 'npc', n.color || 0x666666, n.name.split(' ').slice(-1)[0]), n.x, n.z, {role: n.role, key: n.id});
         keep.add(n.id);
         e.npc = n;
         e.obj.visible = n.state !== 'gone';
@@ -256,16 +257,20 @@ const nowT = () => vT + (performance.now() - vAt) / 1000 * speedMul;
 // ---------------- the HUD ----------------
 function refresh() {
     if (!V) return;
-    if (V.phase === 'lobby') { renderLobby(V, me, net.mode); return; }
-    if (V.phase === 'results') { renderResults(V, me); return; }
+    if (V.phase !== 'match') show('tip', false);
+    if (V.phase === 'lobby') { tinyIsland(); renderLobby(V, me, net.mode); return; }
+    if (V.phase === 'results') { renderResults(V, me); tinyIsland(); return; }
+    tinyIsland();
     if (V.phase !== 'match' || !V.match) return;
     sync();
     const a = myActor();
     let outOfReach = false;
-    if (ui.dialog && a) { const p = targetPos('npc:' + ui.dialog.key) || targetPos(ui.dialog.key); outOfReach = !p || Math.hypot(p.x - pos().x, p.z - pos().z) > INTERACT + 2.5; }
+    if (ui.dialog && a) { const p = targetPos('npc:' + ui.dialog.key) || targetPos(ui.dialog.key); outOfReach = p ? Math.hypot(p.x - pos().x, p.z - pos().z) > INTERACT + 2.5 : ui.dialog.role !== 'boatman'; }
     renderHUD(V, me, {t: nowT(), taxRate: taxRate(V.match), spectating, danger: danger > 0, outOfReach, stallOpen: stallOpen(V.match), devSkip: (DEV || net.mode === 'test') && V.hostId === me, test: net.mode === 'test', speed: V.dev.speed});
     $('hint').textContent = hintText;
     show('hint', !!hintText);
+    if (hovered && !ents.has(hovered)) { hovered = null; show('tip', false); }
+    if (cine) { show('hud', false); show('dialog', false); }
 }
 setInterval(() => { if (V && V.phase === 'match') refresh(); }, 200);
 
@@ -369,9 +374,14 @@ function inReach(id) {
 }
 function hint(t) { hintText = t; hintT = 3; refresh(); }
 renderer.domElement.addEventListener('mousemove', (e) => {
-    if (!V || V.phase !== 'match') return;
+    if (!V || V.phase !== 'match') { show('tip', false); return; }
     hovered = pickAt(e.clientX, e.clientY);
     renderer.domElement.classList.toggle('pick', !!hovered);
+    const tip = $('tip'), name = hovered && !cine ? label(hovered) : '';
+    const en = hovered && ents.get(hovered), role = en && (en.role || (en.npc && en.npc.role));
+    tip.textContent = name ? name + (role === 'boatman' ? ' · talk' : role ? ' · talk' : hovered.startsWith('sack') ? ' · pick up' : hovered.startsWith('st:') ? ' · use' : '') : '';
+    tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 12 + 'px';
+    show('tip', !!name);
 });
 renderer.domElement.addEventListener('mousedown', (e) => {
     if (!V || V.phase !== 'match' || e.button !== 0) return;
@@ -459,6 +469,111 @@ function fxEvent(m) {
     if (m.k === 'grab') { const e = ents.get(m.id); if (e) flash(e.x, e.z, 0xffffff, 0.3, 1.6, 0.2); }
 }
 
+// ---------------- the escape: a private departure scene, then the tiny island at the results ----------------
+// Purely local: the purchase was already committed by the authority, so skipping, losing focus or closing the
+// tab changes nothing. Only the buyer ever sees it; everyone else keeps their own camera and clock.
+let cine = null;
+function escapeScene(done) {
+    const a = myActor();
+    if (!a) { done(); return; }
+    ui.cutsceneOpen = true;
+    closeDialog(); show('store', false); show('decree', false); show('hud', false);
+    hovered = null; show('tip', false);
+    const who = makePerson('villager', a.color, a.name);
+    const boat = world.boat.clone();
+    const ferry = makePerson('boatman', 0x262b30, '');
+    world.boat.visible = false;
+    boat.position.set(COVE.boat.x, 0, COVE.boat.z);
+    boat.add(ferry); ferry.position.set(0, 0.1, -1.4);
+    who.position.set(COVE.land.x, heightAt(COVE.land.x, COVE.land.z), COVE.land.z);
+    scene.add(who, boat);
+    cine = {t: 0, len: 10, who, boat, done};
+    const box = $('cutscene');
+    box.innerHTML = '<div id="caption"></div><button class="small" data-do="endCut">Skip</button>';
+    box.className = 'panel cine';
+    ui.endCut = endScene;
+    sfx.objective && sfx.objective();
+}
+function updateScene(dt) {
+    const c = cine, t = (c.t += dt), w = c.who, b = c.boat;
+    const side = {x: COVE.boat.x - 1.2, z: COVE.boat.z - 1.6};
+    const ease = (k) => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
+    if (t < 2.6) {                                     // walk down to the boat
+        const k = ease(t / 2.6);
+        w.position.set(COVE.land.x + (side.x - COVE.land.x) * k, 0, COVE.land.z + (side.z - COVE.land.z) * k);
+        w.position.y = heightAt(w.position.x, w.position.z);
+        w.rotation.y = Math.atan2(side.x - COVE.land.x, side.z - COVE.land.z);
+        animatePerson(w, dt, true);
+    } else {
+        if (w.parent !== b) { b.add(w); w.position.set(0, 0.15, 0.6); w.rotation.y = 0; }
+        const k = ease((t - 3.2) / 6.5);               // the boat pulls away toward the open sea
+        b.position.x = COVE.boat.x + (COVE.sea.x - COVE.boat.x) * k;
+        b.position.z = COVE.boat.z + (COVE.sea.z - COVE.boat.z) * k;
+        b.position.y = -0.12 + Math.sin(t * 1.6) * 0.06;
+        b.rotation.y = Math.atan2(COVE.sea.x - COVE.boat.x, COVE.sea.z - COVE.boat.z) * Math.min(1, (t - 2.6) / 1.2);
+        b.rotation.z = Math.sin(t * 1.3) * 0.05;
+        animatePerson(w, dt, false);
+        w.userData.legs.forEach((l) => { l.rotation.x = -1.3; });
+        w.userData.body.position.y = -0.55;
+        w.userData.arms[1].rotation.x = t > 5 ? -2.6 + Math.sin(t * 7) * 0.35 : 0;      // a last wave
+    }
+    const f = w.getWorldPosition(new THREE.Vector3());
+    // the camera hangs over the water beside the boat's course (never inland, where trees would block it)
+    const dx = COVE.sea.x - COVE.boat.x, dz = COVE.sea.z - COVE.boat.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+    const along = Math.min(18, Math.max(0, t - 3) * 2.4), off = 11 + Math.max(0, t - 3) * 0.9;
+    camera.position.set(COVE.boat.x + ux * along - uz * off, 4.5 + Math.max(0, t - 3) * 0.5, COVE.boat.z + uz * along + ux * off);
+    camera.lookAt(f.x, f.y + 0.8, f.z);
+    $('caption').textContent = t < 2.8 ? 'The hidden cove. The boatman is waiting.' : t < 6.5 ? 'He pushes off without a word. Nobody sees you go.' : 'The island grows small behind you.';
+    if (t >= c.len) endScene();
+}
+function endScene() {
+    if (!cine) return;
+    const c = cine;
+    cine = null;
+    scene.remove(c.who, c.boat);
+    world.boat.visible = true;
+    ui.cutsceneOpen = false;
+    show('cutscene', false);
+    $('cutscene').className = 'panel hidden';
+    if (V && V.phase === 'match') show('hud', true);
+    refresh();
+    c.done && c.done();
+}
+// the payoff: the escaped player's own character, triumphant on a patch of sand barely bigger than the boat
+const ISLE = {x: 300, z: 245};
+let isle = null;
+function tinyIsland() {
+    const r = V && V.phase === 'results' && V.result;
+    const want = !!(r && r.escaped.includes(me) && !cine);
+    if (want === !!isle) return;
+    if (!want) { scene.remove(isle); isle = null; camera.clearViewOffset(); $('results').classList.remove('side'); return; }
+    const p = r.players[me] || {};
+    isle = new THREE.Group();
+    const sand = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.7, 0.5, 20), new THREE.MeshStandardMaterial({color: 0xe8d6a0, roughness: 1}));
+    sand.position.y = 0.05; sand.receiveShadow = true;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 2.6, 6), new THREE.MeshStandardMaterial({color: 0x7a5a38}));
+    trunk.position.set(-1.1, 1.5, -0.6); trunk.rotation.z = 0.25;
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.5, 7), new THREE.MeshStandardMaterial({color: 0x4f8a3a}));
+    crown.position.set(-1.45, 2.8, -0.6); crown.rotation.x = Math.PI;
+    const boat = world.boat.clone(); boat.visible = true;
+    boat.position.set(2.6, -0.05, 1.2); boat.rotation.y = 0.8; boat.scale.setScalar(0.8);
+    const hero = makePerson('villager', (V.players[me] && V.players[me].color) || 0x3f7fbf, p.name || '');
+    hero.position.set(0.2, 0.3, 0.3);
+    hero.userData.arms.forEach((m, i) => { m.rotation.x = -2.9; m.rotation.z = i ? -0.35 : 0.35; });       // the grand victory pose
+    isle.add(sand, trunk, crown, boat, hero);
+    isle.userData.hero = hero;
+    isle.position.set(ISLE.x, 0, ISLE.z);
+    isle.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    scene.add(isle);
+    $('results').classList.add('side');
+}
+function animateIsle(t) {
+    const h = isle.userData.hero;
+    h.position.y = 0.3 + Math.abs(Math.sin(t * 2.2)) * 0.25;
+    h.rotation.y = Math.sin(t * 0.7) * 0.6;
+    sun.position.set(ISLE.x + 30, 60, ISLE.z + 20); sun.target.position.set(ISLE.x, 0, ISLE.z);
+}
+
 // ---------------- the loop ----------------
 const clock = new THREE.Clock();
 let last = 0;
@@ -467,7 +582,7 @@ function frame() {
     const dt = Math.min(0.1, clock.getDelta());
     const t = clock.elapsedTime;
     world.update(t);
-    if (V && V.phase === 'match' && V.match) step(dt);
+    if (V && V.phase === 'match' && V.match && !cine) step(dt);
     for (let i = flashes.length - 1; i >= 0; i--) {
         const f = flashes[i];
         f.life -= dt;
@@ -476,10 +591,23 @@ function frame() {
     }
     if (hintT > 0 && (hintT -= dt) <= 0) { hintText = ''; show('hint', false); }
     danger = Math.max(0, danger - dt);
-    camera.position.copy(camFocus).add(CAM);
-    camera.lookAt(camFocus.x, camFocus.y + 0.8, camFocus.z);
-    sun.position.set(camFocus.x + 30, 60, camFocus.z + 20);
-    sun.target.position.copy(camFocus);
+    if (cine) updateScene(dt);
+    else if (isle && V && V.phase === 'results') {
+        const k = 0.6 + Math.sin(t * 0.12) * 0.5;      // a slow sweep around the island, which sits right of the panel
+        camera.position.set(ISLE.x + Math.sin(k) * 12, 5.5, ISLE.z + Math.cos(k) * 12);
+        camera.lookAt(ISLE.x, 1.4, ISLE.z);
+        if (!camera.view || !camera.view.enabled) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.22, 0, innerWidth, innerHeight);
+        animateIsle(t);
+    }
+    else {
+        camera.position.copy(camFocus).add(CAM);
+        camera.lookAt(camFocus.x, camFocus.y + 0.8, camFocus.z);
+    }
+    if (!(isle && V && V.phase === 'results')) {
+        const f = cine ? cine.boat.position : camFocus;
+        sun.position.set(f.x + 30, 60, f.z + 20);
+        sun.target.position.copy(f);
+    }
     renderer.render(scene, camera);
 }
 function step(dt) {
