@@ -1,11 +1,13 @@
 {
   "name": "ironfront",
   "version": "1.0.4",
-  "description": "IRONFRONT - a real-time strategy game in the browser (three.js, no build step)",
+  "description": "IRON FRONT - a peer-to-peer multiplayer browser game: the Emperor and the village (three.js, no build step)",
   "license": "MIT",
   "private": true,
+  "type": "module",
   "scripts": {
     "serve": "cd game && python -m http.server 8765 --bind 127.0.0.1",
+    "test": "node tests/sim.test.js",
     "rsync": "bash deploy/deploy.sh",
     "release": "bash deploy/release.sh"
   }

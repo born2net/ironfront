@@ -3,100 +3,98 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IRONFRONT · real-time strategy in your browser</title>
-<meta name="description" content="IRONFRONT: a free sci-fi real-time strategy game that runs in the browser. Build a base on a mining moon, harvest flux, raise droids and tanks, and fight a five-mission campaign against a rogue AI. Built with three.js.">
-<meta property="og:title" content="IRONFRONT · real-time strategy in your browser">
-<meta property="og:description" content="Build a moon base, harvest flux, break the Swarm. A five-mission sci-fi RTS campaign. Free, in the browser, no install.">
+<title>IRON FRONT · the Emperor and the village</title>
+<meta name="description" content="IRON FRONT: a free multiplayer browser game. One player is the Emperor, everyone else lives in the village: work, carry rice, survive the decrees, and decide whether to rise. Peer to peer, no install, no accounts.">
+<meta property="og:title" content="IRON FRONT · the Emperor and the village">
+<meta property="og:description" content="One Emperor, one village, seven days. Survive the decrees, earn your coins, and choose your moment to rise. Free multiplayer in the browser.">
 <meta property="og:image" content="site/img/battle.jpg">
 <style>
-    :root { --gold: #7ff2ff; --green: #8fd8f5; --bg: #070a12; --panel: #111725; --line: #26324a; --text: #c8dcf0; }
+    :root { --gold: #e8b84a; --red: #c8452f; --bg: #140e09; --panel: #22180f; --line: #4a3822; --text: #ecdfc6; }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", Tahoma, system-ui, sans-serif; }
-    a { color: var(--green); }
+    a { color: var(--gold); }
     header { position: relative; min-height: 92vh; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
-        background: linear-gradient(180deg, rgba(7,10,18,0.35), rgba(7,10,18,0.92) 82%, var(--bg)), url('site/img/battle.jpg') center/cover no-repeat; }
+        background: linear-gradient(180deg, rgba(20,14,9,0.35), rgba(20,14,9,0.9) 82%, var(--bg)), url('site/img/village.jpg') center/cover no-repeat; }
     header .in { padding: 40px 20px; max-width: 820px; }
-    h1 { margin: 0; font-size: clamp(44px, 9vw, 96px); letter-spacing: 0.16em; color: #9fe8ff; text-shadow: 0 4px 0 #000, 0 0 40px rgba(110,220,255,0.45); }
-    .tag { margin: 8px 0 28px; font-size: clamp(16px, 2.4vw, 22px); color: #e6efe0; text-shadow: 0 2px 6px #000; }
-    .play { display: inline-block; padding: 16px 46px; font-weight: 800; font-size: 18px; letter-spacing: 0.25em; color: #061018; text-decoration: none;
-        background: linear-gradient(180deg, #a8f4ff, #3fb8dc); border-radius: 3px; box-shadow: 0 0 40px rgba(110,220,255,0.4); transition: transform 0.15s; }
+    h1 { margin: 0; font-size: clamp(44px, 9vw, 96px); letter-spacing: 0.16em; color: var(--gold); text-shadow: 0 4px 0 #000, 0 0 40px rgba(232,184,74,0.35); }
+    .tag { margin: 8px 0 28px; font-size: clamp(16px, 2.4vw, 22px); color: #fff3dc; text-shadow: 0 2px 6px #000; }
+    .play { display: inline-block; padding: 16px 46px; font-weight: 800; font-size: 18px; letter-spacing: 0.25em; color: #1d1206; text-decoration: none;
+        background: linear-gradient(180deg, #f0c860, #b8862a); border-radius: 3px; box-shadow: 0 0 40px rgba(232,184,74,0.35); transition: transform 0.15s; }
     .play:hover { transform: translateY(-2px) scale(1.03); }
-    .sub { margin-top: 14px; font-size: 13px; color: #a9b9a3; }
+    .sub { margin-top: 14px; font-size: 13px; color: #cdbb98; text-shadow: 0 1px 4px #000; }
     main { max-width: 1080px; margin: 0 auto; padding: 0 20px 60px; }
     section { margin: 70px 0; }
-    h2 { font-size: 13px; letter-spacing: 0.4em; color: #8fa889; margin: 0 0 18px; font-weight: 700; }
+    h2 { font-size: 13px; letter-spacing: 0.4em; color: #b89a6a; margin: 0 0 18px; font-weight: 700; }
     .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     .shots img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 3px; }
-    .shots figcaption { font-size: 13px; color: #8fa889; margin-top: 6px; }
+    .shots figcaption { font-size: 13px; color: #b89a6a; margin-top: 6px; }
     .feat { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 18px; }
     .card b { display: block; color: var(--gold); margin-bottom: 4px; letter-spacing: 0.05em; }
     .card span { font-size: 14.5px; }
     table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
     td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    td:first-child { white-space: nowrap; color: #e6f0e2; width: 34%; }
-    kbd { background: #343a35; border: 1px solid #4b534c; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; font: 12.5px inherit; color: #e6f0e2; }
+    td:first-child { white-space: nowrap; color: #fff3dc; width: 30%; }
+    kbd { background: #3a2a18; border: 1px solid #6b5435; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; font: 12.5px inherit; color: #fff3dc; }
     .tech { font-size: 14.5px; }
-    footer { border-top: 1px solid var(--line); padding: 26px 20px; text-align: center; font-size: 13px; color: #7f8f7a; }
+    footer { border-top: 1px solid var(--line); padding: 26px 20px; text-align: center; font-size: 13px; color: #8f7a58; }
     @media (max-width: 720px) { .shots { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
     <div class="in">
-        <h1>IRONFRONT</h1>
-        <p class="tag">Sci-fi real-time strategy in your browser. Build a base on a mining moon, harvest flux, and break a rogue AI in a five-mission campaign.</p>
+        <h1>IRON FRONT</h1>
+        <p class="tag">An island, an Emperor, and a village that has had enough. A multiplayer game for friends, in your browser.</p>
         <a class="play" href="game/">PLAY NOW</a>
-        <p class="sub">Free · no install · desktop browser with a mouse recommended</p>
+        <p class="sub">Free · no install · no accounts · create a room and share its code · 3 or more players recommended</p>
     </div>
 </header>
 <main>
     <section>
-        <h2>THE CAMPAIGN</h2>
-        <p><b style="color:var(--gold)">The moon Kessar.</b> Our drop ship is down on a mining moon rich in glowing flux crystals,
-            and a rogue mining AI, <b>the Swarm</b>, wants it back. Five missions take you from a lone Command Center to the last battle:
-            set up a base, break the attack waves, cut the Swarm's power, and face its Titans. Each mission has its own objectives,
-            a three-star rating, and opens the next one.</p>
+        <h2>SEVEN DAYS ON THE ISLAND</h2>
+        <p>One player is chosen <b style="color:var(--gold)">Emperor</b> and rules from the palace. Everyone else lives in the
+            <b style="color:var(--gold)">Home Village</b>: they find work at the forge or carry parcels, haul rice from the Mill when food runs short,
+            shop on Market Day, and dodge the tax collector. Each morning the Emperor picks decrees from a hand of cards: a parade or a granary
+            opened for the hungry, or a food cut-off, locked gates and a ban on travel. The guards enforce them, and the Emperor can take any guard
+            and walk the roads in person. When the village has had enough, it can rise.</p>
         <div class="shots">
-            <figure><img src="site/img/base.jpg" alt="Your moon base" loading="lazy"><figcaption>Your base on Kessar: reactors, refinery, factory and the flux field beside it</figcaption></figure>
-            <figure><img src="site/img/battle.jpg" alt="Tanks fighting at the enemy base" loading="lazy"><figcaption>Assault on the Swarm base: turrets, tanks and droids trading laser and plasma fire</figcaption></figure>
+            <figure><img src="site/img/decrees.jpg" alt="The Emperor choosing decrees" loading="lazy"><figcaption>The Emperor's morning: one major and one minor decree, the guard posts to watch</figcaption></figure>
+            <figure><img src="site/img/battle.jpg" alt="Rebels marching on the palace" loading="lazy"><figcaption>The uprising: the commander follows the gold route to the palace, armed from the rebellion store</figcaption></figure>
         </div>
     </section>
     <section>
         <h2>WHAT'S IN IT</h2>
         <div class="feat">
-            <div class="card"><b>Build your own base</b><span>The Command Center builds structures; you place each one on the map. Reactors, refineries, a droid foundry, a war factory, turrets, a sensor array and a research lab.</span></div>
-            <div class="card"><b>Power</b><span>Every structure draws power from your reactors. Run short and production slows and turrets go dark. The same rule holds for the Swarm: hit its reactors and its defences fall silent.</span></div>
-            <div class="card"><b>A tech tree</b><span>Each structure opens new ones: Warhound tanks need a Sensor Array, Railgun Tanks, Juggernauts and Titan Walkers need a Research Lab.</span></div>
-            <div class="card"><b>Counters that matter</b><span>Every unit beats something and loses to something else. With a working Sensor Array the intel names the next Swarm wave 45 seconds out: build the counter in time.</span></div>
-            <div class="card"><b>Goals and stars</b><span>Clear objectives in every mission. Win for one star, beat the par time for two, and lose no structure for three.</span></div>
-            <div class="card"><b>Sci-fi combat</b><span>Pulse lasers, plasma cannons, railgun beams, splash damage, structures that burn and collapse, wrecks that smoke.</span></div>
-            <div class="card"><b>Fog of war and classic controls</b><span>The moon is dark until you explore it. Drag-box selection, control groups, a clickable radar and a camera you can turn and tilt.</span></div>
+            <div class="card"><b>Private rooms</b><span>Create a room, share the five-letter code, volunteer for the throne. The host appoints the Emperor or the room votes.</span></div>
+            <div class="card"><b>Decrees with consequences</b><span>Every card moves the village's happiness. Unhappy villages rise more often, and an uprising is the Emperor's only real danger.</span></div>
+            <div class="card"><b>Food crises</b><span>When rice stops coming, the village must carry enough from the Mill before dusk. Deliver a sack yourself and you are safe; trust the others and you might not be.</span></div>
+            <div class="card"><b>Jobs and coins</b><span>Blacksmith, courier, parade lantern-bearer. Spend at the stall, pay (or dodge) the tax, save up for the boatman, or arm yourself for the uprising.</span></div>
+            <div class="card"><b>Guards you can drive</b><span>Guards watch the gate, the mill road, the bridge and the palace. They chase thieves and law-breakers, and the Emperor can take control of any of them.</span></div>
+            <div class="card"><b>The uprising</b><span>Volunteers buy muskets, vests, horses, a loyal dog or a water buffalo, vote for a commander, and march on the palace. Win, and the village is free.</span></div>
+            <div class="card"><b>Fair to every role</b><span>Each player sees only what their role may see. If the room's host leaves, the next player takes over and the round goes on.</span></div>
         </div>
     </section>
     <section>
         <h2>CONTROLS</h2>
         <table>
-            <tr><td><kbd>Drag</kbd> · <kbd>Click</kbd></td><td>select units (<kbd>Shift</kbd> adds, double-click selects all of a kind on screen)</td></tr>
-            <tr><td><kbd>Click</kbd> / <kbd>Right-click</kbd> ground</td><td>move there; the group spreads out around the spot</td></tr>
-            <tr><td><kbd>Click</kbd> an enemy</td><td>attack it (units also fire on their own at enemies close by)</td></tr>
-            <tr><td>Build panel</td><td>left click builds (paid at once), right click cancels and refunds; <kbd>Tab</kbd> switches structures / forces</td></tr>
-            <tr><td>Finished structure</td><td>click its button, then click the map to place it near your base; <kbd>Esc</kbd> or right-click cancels placing</td></tr>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>1-9</kbd> · <kbd>1-9</kbd></td><td>save a team · recall it (twice: jump to it)</td></tr>
-            <tr><td><kbd>WASD</kbd> · screen edge · wheel</td><td>scroll · zoom</td></tr>
-            <tr><td><kbd>Middle drag</kbd></td><td>move the map</td></tr>
-            <tr><td>View cube · <kbd>Q</kbd>/<kbd>E</kbd> · <kbd>Home</kbd></td><td>turn and tilt the view · reset it</td></tr>
-            <tr><td><kbd>X</kbd> · <kbd>Esc</kbd> · <kbd>P</kbd></td><td>stop · deselect · pause</td></tr>
+            <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>walk; the camera follows you at a fixed angle</td></tr>
+            <tr><td><kbd>Click</kbd></td><td>select a person, a sack or a station; within reach it is used or talked to</td></tr>
+            <tr><td><kbd>G</kbd></td><td>drop the sack you carry</td></tr>
+            <tr><td><kbd>F</kbd> · <kbd>R</kbd></td><td>fire at the selected target · reload (rebels with a gun; the Emperor's guard strikes)</td></tr>
+            <tr><td><kbd>Space</kbd> · <kbd>H</kbd></td><td>second wind · mount the horse</td></tr>
+            <tr><td><kbd>Q</kbd> / <kbd>E</kbd></td><td>when you are out of the round: switch which villager you watch</td></tr>
+            <tr><td><kbd>Esc</kbd> · <kbd>M</kbd></td><td>close panels · sound on/off</td></tr>
         </table>
     </section>
     <section class="tech">
         <h2>UNDER THE HOOD</h2>
-        <p>Plain JavaScript modules and <a href="https://threejs.org">three.js</a>, no build step, no server code: the whole game is static files.
-            The terrain, coolant river, lasers, explosions and sounds are generated in code; the 3D models are free CC0 assets by
-            <a href="https://quaternius.com">Quaternius</a>. Source on <a href="https://github.com/born2net/ironfront">GitHub</a>.</p>
+        <p>Plain JavaScript modules and <a href="https://threejs.org">three.js</a>, no build step, and no game server: the room runs in the
+            browser of the player who created it and the others connect peer to peer over WebRTC (<a href="https://peerjs.com">PeerJS</a>).
+            The island, the people, the buildings and the sounds are all generated in code. Source on <a href="https://github.com/born2net/ironfront">GitHub</a>.</p>
     </section>
 </main>
-<footer>IRONFRONT · code MIT licence · models CC0 by Quaternius · an original game, not affiliated with any other game or publisher</footer>
+<footer>IRON FRONT · code MIT licence · a fictional island and an original game, not affiliated with any other game or publisher</footer>
 </body>
 </html>
